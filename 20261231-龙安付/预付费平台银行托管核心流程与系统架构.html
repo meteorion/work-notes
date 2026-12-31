@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预付费平台银行托管核心流程与系统架构</title>
+<style>
+:root{
+  --ink:#182430;
+  --muted:#5e6f80;
+  --line:#dce5ef;
+  --bg:#edf2f7;
+  --navy:#0c2b4d;
+  --blue:#0b63c5;
+  --blue-soft:#eef5ff;
+  --teal:#0e7c8c;
+  --green:#0f7a52;
+  --amber:#a56200;
+  --red:#b3261e;
+  --purple:#5a3fa3;
+  --card:#ffffff;
+  --soft:#f6f9fc;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;text-rendering:optimizeLegibility}
+.page{max-width:1360px;margin:0 auto;padding:26px clamp(12px,2vw,26px) 70px}
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#0a2542 0%,#123e6e 52%,#0d5f8f 100%);color:#fff;border-radius:18px;padding:38px 42px 30px;box-shadow:0 14px 34px rgba(12,43,77,.18)}
+.hero::after{content:"";position:absolute;right:-70px;top:-90px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18),rgba(255,255,255,0) 68%)}
+.hero::before{content:"";position:absolute;right:120px;bottom:-120px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(255,255,255,.16)}
+.kicker{font-size:11px;letter-spacing:2.2px;color:#a9c8e8;font-weight:700;margin-bottom:10px}
+.hero h1{position:relative;z-index:1;font-size:29px;line-height:1.35;margin:0 0 10px;letter-spacing:.3px}
+.hero .sub{position:relative;z-index:1;margin:0;color:#d5e5f7;font-size:14.5px;max-width:760px}
+.hero .meta{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.hero .meta span{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 12px;font-size:12px;color:#eaf3fd}
+.wrap{display:grid;grid-template-columns:clamp(204px,15vw,238px) minmax(0,1fr);gap:clamp(14px,1.6vw,20px);margin-top:26px;align-items:start}
+.toc{position:sticky;top:26px;max-height:calc(100vh - 52px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:34px 12px 14px;font-size:clamp(13px,.95vw,14px);box-shadow:0 2px 8px rgba(16,24,40,.04)}
+.toc-title{font-weight:700;font-size:13px;letter-spacing:1.6px;color:var(--muted);margin:0 0 8px 8px}
+.toc ul{list-style:none;margin:0;padding:0}
+.toc li{margin:1px 0}
+.toc a{display:block;padding:3px 8px;border-radius:6px;color:#2f4256;text-decoration:none;line-height:1.45}
+.toc a:hover{background:var(--blue-soft);color:var(--blue)}
+.toc .l3 a{padding-left:8px;padding-right:4px;color:#5b6b7c;font-size:clamp(12px,.86vw,12.8px)}
+main{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:34px clamp(26px,2.6vw,36px) 48px;box-shadow:0 2px 8px rgba(16,24,40,.04)}
+h2{display:flex;align-items:center;gap:11px;font-size:21px;line-height:1.4;margin:42px 0 14px;padding-top:20px;border-top:2px solid var(--line);letter-spacing:.2px}
+main > section:first-of-type h2{margin-top:0;padding-top:0;border-top:none}
+h2 .num{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:30px;height:30px;border-radius:9px;background:var(--navy);color:#fff;font-size:13px;font-weight:700}
+h3{font-size:16.5px;line-height:1.5;margin:26px 0 10px;padding-left:12px;border-left:4px solid var(--blue);color:#14314f;scroll-margin-top:18px}
+h2[id],h3[id],section[id]{scroll-margin-top:18px}
+p{margin:10px 0}
+ul,ol{margin:8px 0;padding-left:22px}
+li{margin:5px 0}
+strong{color:#102b47}
+a{color:var(--blue)}
+.lead{font-size:15.2px;color:#31465b;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0}
+.summary{margin:0 0 26px}
+.summary h2{font-size:18px;margin:0 0 12px;padding:0;border:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:14px 0 18px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 15px;background:var(--soft)}
+.card h4{margin:0 0 6px;font-size:14px;color:#14314f}
+.card p{margin:0;font-size:12.9px;line-height:1.65;color:#43586c}
+.callout{border-left:4px solid var(--blue);background:#f3f8ff;border-radius:0 9px 9px 0;padding:11px 15px;margin:14px 0;font-size:13.6px;color:#2a4056}
+.callout.warn{border-color:var(--amber);background:#fff8ec;color:#5a4109}
+.callout.rule{border-color:var(--green);background:#f1faf5;color:#1d4f3a}
+.callout.danger{border-color:var(--red);background:#fff4f2;color:#67231d}
+.callout b{color:inherit}
+.table-wrap{overflow-x:auto;margin:14px 0 18px;border:1px solid var(--line);border-radius:10px}
+table{width:100%;min-width:660px;border-collapse:collapse;font-size:13.2px;line-height:1.65;background:#fff}
+thead{background:#f1f6fb}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;word-break:break-word}
+th{font-weight:600;color:#20364d;background:#f1f6fb;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:nth-child(even){background:#fbfdff}
+table.swim{min-width:900px}
+table.swim td:first-child,table.swim th:first-child{white-space:nowrap;font-weight:600;color:#25415e;background:#f7fafd}
+table.compare-cover{min-width:780px}
+table.compare-cover th:nth-child(3),table.compare-cover td:nth-child(3){text-align:center;white-space:nowrap}
+table.compare-cover td:nth-child(3) .tag{white-space:normal;line-height:1.35}
+.diff-points{margin:2px 0 0;padding-left:16px;font-size:12.8px;line-height:1.65}
+.diff-points li{margin:2px 0}
+.tag{display:inline-block;background:#eef4fb;border:1px solid #d6e4f4;border-radius:999px;padding:1px 9px;font-size:11.8px;color:#31567f;margin:0 3px 3px 0}
+.tag.g{background:#eefaf4;border-color:#bfe3d2;color:#136648}
+.tag.a{background:#fff8e9;border-color:#efd9a8;color:#825300}
+.tag.r{background:#fff2ef;border-color:#f1c5bd;color:#9c2f25}
+.core-star{color:var(--red);font-weight:700}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:7px;margin:14px 0 16px}
+.flow .step{flex:1 1 155px;min-width:145px;background:#f8fbff;border:1px solid #cfe0f3;border-radius:10px;padding:9px 11px}
+.flow .step .n{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;font-size:11px;font-weight:700;margin-bottom:4px}
+.flow .step b{display:block;font-size:12.8px;line-height:1.45;color:#123a63}
+.flow .step small{display:block;color:var(--muted);font-size:11.6px;line-height:1.5;margin-top:3px}
+.flow .ar{display:flex;align-items:center;color:#8aa7c7;font-weight:700;font-size:16px}
+ol.steps{list-style:none;padding-left:0;counter-reset:step;margin:10px 0 6px}
+ol.steps>li{counter-increment:step;position:relative;padding-left:40px;margin:10px 0;line-height:1.7}
+ol.steps>li::before{content:counter(step);position:absolute;left:0;top:2px;width:25px;height:25px;border-radius:50%;background:#e4effc;border:1px solid #bed7f2;color:#17518f;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+ol.steps>li b{color:#123050}
+.process{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:15px 18px 10px;margin:18px 0;background:#fff;break-inside:avoid}
+.process.green{border-left-color:var(--green)}
+.process.amber{border-left-color:var(--amber)}
+.process.purple{border-left-color:var(--purple)}
+.process h3{margin:0 0 4px;padding-left:0;border-left:none;font-size:16px}
+.meta-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 8px;font-size:12px;color:var(--muted)}
+.process p{margin:8px 0;font-size:13.6px}
+.small{font-size:12.8px;color:var(--muted)}
+.arch{background:#f7fafd;border:1px solid var(--line);border-radius:14px;padding:16px;margin:16px 0 20px}
+.arch-row{display:flex;gap:10px;align-items:stretch;margin:0 0 8px}
+.arch-label{flex:0 0 86px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;font-weight:700;color:#36506a;background:#e8f0f8;border-radius:8px;padding:8px 6px;line-height:1.35}
+.arch-boxes{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:7px}
+.arch-group{flex:1;min-width:0;background:#f4fbfc;border:1px solid #cfe1ef;border-radius:10px;padding:10px;display:grid;gap:9px}
+.arch-scenario{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:stretch}
+.scenario-title{display:flex;align-items:center;justify-content:center;text-align:center;font-size:11.8px;font-weight:700;color:#1f5e68;background:#e1f2f5;border:1px solid #b8dde2;border-radius:7px;padding:6px;line-height:1.35}
+.arch-scenario .arch-boxes{min-width:0}
+.arch-box{border-radius:8px;padding:7px 9px;font-size:12.2px;line-height:1.45;background:#fff;border:1px solid var(--line);border-top-width:3px}
+.arch-box b{display:block;font-size:12.3px;color:#1b3148}
+.arch-box small{display:block;color:var(--muted);font-size:11.1px;margin-top:2px;line-height:1.4}
+.arch-box.ch{border-top-color:#3b82c4}
+.arch-box.biz{border-top-color:#0e7c8c}
+.arch-box.fund{border-top-color:#0f7a52}
+.arch-box.data{border-top-color:#5a3fa3}
+.arch-box.base{border-top-color:#8a99aa}
+.arch-box.ext{border-top-color:#a56200;background:#fffdf8}
+.arch-sep{display:flex;align-items:center;justify-content:center;color:#7d97b3;font-size:11.5px;letter-spacing:1px;padding:2px 0 7px}
+.subhead{font-size:14.5px;line-height:1.5;margin:20px 0 8px;color:#14314f}
+.seq-legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px;font-size:12.4px;color:var(--muted)}
+.seq-legend .sw{display:inline-block;width:22px;height:0;border-top:2px solid var(--blue);vertical-align:middle;margin-right:4px}
+.seq-legend .sw.dash{border-top-style:dashed;border-color:var(--red)}
+.seq-fig{margin:20px 0 26px;break-inside:avoid}
+.seq-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px;cursor:zoom-in;outline:none}
+.seq-scroll:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.seq-scroll svg{display:block;width:100%;min-width:0 !important;height:auto}
+.seq-modal{position:fixed;inset:0;z-index:1000;display:none;padding:16px;background:rgba(7,18,32,.84);backdrop-filter:blur(2px)}
+.seq-modal.open{display:flex;align-items:center;justify-content:center}
+body.seq-open{overflow:hidden}
+.seq-modal-inner{width:min(1680px,calc(100vw - 32px));max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:#fff;border-radius:14px;padding:12px 14px 14px;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.seq-modal-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px;font-size:13px;color:#2a4056}
+.seq-modal-bar b{color:#123050}
+.seq-modal-close{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 12px;color:#2a4056;font:inherit;cursor:pointer}
+.seq-modal-close:hover{background:var(--blue-soft);color:var(--blue)}
+.seq-modal-scroll{overflow:auto;flex:1 1 auto;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px}
+.seq-modal-scroll svg{display:block;width:max(100%,1100px);min-width:0 !important;height:auto}
+.seq-cap{display:flex;gap:10px;align-items:baseline;margin:0 0 8px;font-size:13px;color:#2a4056;line-height:1.65}
+.seq-cap .fig-no{flex:0 0 auto;font-weight:700;color:#fff;background:var(--teal);border-radius:999px;padding:2px 10px;font-size:12px}
+.seq-cap b{color:#123050}
+.seq-note{font-size:12.5px;color:var(--muted);margin:8px 0 0;line-height:1.65}
+.stateflow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 14px}
+.st{border:1px solid #cbd9e8;background:#f8fbff;border-radius:999px;padding:3px 10px;font-size:12px;color:#23415f;line-height:1.6}
+.st.ok{background:#effaf4;border-color:#b9e2cd;color:#0f6b48}
+.st.err{background:#fff3f0;border-color:#f2c2ba;color:#a52a1f}
+.st.warn{background:#fff8e8;border-color:#f0d59f;color:#8a5a00}
+.st.key{background:#eaf2ff;border-color:#b9d3f5;color:#1a4e94;font-weight:600}
+.state{color:#8ba2b9;font-weight:700}
+.principle{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:#fbfdff}
+.principle ol{margin:0;padding-left:20px}
+.principle li{margin:6px 0}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:12px 0 16px}
+.kv .item{border:1px solid var(--line);border-radius:10px;padding:11px 13px;background:#fff}
+.kv .item b{display:block;font-size:13px;color:#17334f;margin-bottom:3px}
+.kv .item span{font-size:12.6px;color:#4b6074;line-height:1.6}
+.footer-note{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);font-size:12.4px;color:var(--muted)}
+@media(max-width:1100px){
+  .wrap{grid-template-columns:204px minmax(0,1fr);gap:14px}
+  .toc{padding:34px 10px 12px;font-size:13px}
+  .toc .l3 a{font-size:12px;padding-left:7px;padding-right:4px}
+  main{padding:30px 26px 42px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  table.compare-cover{min-width:700px}
+}
+@media(max-width:900px){
+  .wrap{grid-template-columns:1fr}
+  .toc{position:static;max-height:none;padding:14px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0 8px}
+  .toc-title{grid-column:1/-1}
+  main{padding:28px 24px 40px}
+  .hero{padding:30px 26px 24px}
+  .hero h1{font-size:24px}
+}
+@media(max-width:640px){
+  .page{padding:14px 12px 40px}
+  main{padding:22px 16px 32px}
+  .cards{grid-template-columns:1fr}
+  .seq-modal{padding:8px}
+  .seq-modal-inner{width:calc(100vw - 16px);padding:8px}
+  .seq-modal-scroll svg{width:max(100%,900px)}
+  .hero{padding:24px 18px 20px;border-radius:14px}
+  .hero h1{font-size:21px}
+  .hero .sub{font-size:13px}
+  h2{font-size:18px}
+  h3{font-size:15.5px}
+  .arch-row{flex-direction:column}
+  .arch-label{flex-basis:auto;width:100%;padding:5px 8px}
+  .arch-scenario{grid-template-columns:1fr}
+  .scenario-title{justify-content:flex-start;text-align:left;padding:5px 8px}
+  .flow .ar{display:none}
+  .flow .step{flex:1 1 100%}
+}
+@media print{
+  body{background:#fff}
+  .seq-modal{display:none !important}
+  .page{max-width:none;padding:0}
+  .hero{box-shadow:none;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .wrap{display:block;margin-top:18px}
+  .toc{display:none}
+  main{border:none;box-shadow:none;padding:0}
+  h2,h3{break-after:avoid}
+  .process,.table-wrap,.callout,.card,.arch{break-inside:avoid}
+  a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<div class="page">
+<header class="hero">
+  <div class="kicker">PREPAID PLATFORM · BANK CUSTODY MODEL</div>
+  <h1>预付费平台银行托管核心流程与系统架构</h1>
+  <p class="sub">预付资金银行存管 / 监管专户模式 · 餐饮连锁与加盟场景 · 业务与技术架构参考</p>
+  <div class="meta">
+    <span>版本 v1.6</span>
+    <span>2027-01-01</span>
+    <span>范围：中国大陆 · 预付资金平台</span>
+    <span>性质：设计参考</span>
+  </div>
+</header>
+
+<div class="wrap">
+<nav class="toc" aria-label="目录">
+  <div class="toc-title">目录</div>
+  <ul>
+    <li class="l2"><a href="#s1">1. 模式定义与边界</a></li>
+    <li class="l3"><a href="#s1-1">1.1 模式定义与参与方</a></li>
+    <li class="l3"><a href="#s1-2">1.2 边界与红线</a></li>
+    <li class="l3"><a href="#s1-3">1.3 与其他资金管理方式的关系</a></li>
+    <li class="l2"><a href="#s2">2. 账户体系与资金链路</a></li>
+    <li class="l3"><a href="#s2-1">2.1 账户结构</a></li>
+    <li class="l3"><a href="#s2-2">2.2 端到端业务泳道</a></li>
+    <li class="l3"><a href="#s2-3">2.3 账务映射与收入确认</a></li>
+    <li class="l3"><a href="#s2-4">2.4 存管比例与可用解付额</a></li>
+    <li class="l2"><a href="#s3">3. 核心流程</a></li>
+    <li class="l3"><a href="#s3-1">3.1 商户入驻、开户与签约</a></li>
+    <li class="l3"><a href="#s3-2">3.2 储值产品上架与合同披露</a></li>
+    <li class="l3"><a href="#s3-3">3.3 充值 / 售卡与入账</a></li>
+    <li class="l3"><a href="#s3-4">3.4 消费核销与消费者确认</a></li>
+    <li class="l3"><a href="#s3-5">3.5 解付</a></li>
+    <li class="l3"><a href="#s3-6">3.6 商户提现（子账户提现）</a></li>
+    <li class="l3"><a href="#s3-7">3.7 加盟分账与结算</a></li>
+    <li class="l3"><a href="#s3-8">3.8 退款与退卡</a></li>
+    <li class="l3"><a href="#s3-9">3.9 对账与差错处理</a></li>
+    <li class="l3"><a href="#s3-10">3.10 监管报送与信息披露</a></li>
+    <li class="l3"><a href="#s3-11">3.11 异常与风险处置</a></li>
+    <li class="l2"><a href="#s4">4. 系统业务架构</a></li>
+    <li class="l3"><a href="#s4-1">4.1 架构原则</a></li>
+    <li class="l3"><a href="#s4-2">4.2 总体分层架构</a></li>
+    <li class="l3"><a href="#s4-3">4.3 应用模块清单</a></li>
+    <li class="l3"><a href="#s4-4">4.4 银行存管集成架构</a></li>
+    <li class="l3"><a href="#s4-5">4.5 银行接口清单</a></li>
+    <li class="l3"><a href="#s4-6">4.6 核心数据实体</a></li>
+    <li class="l3"><a href="#s4-7">4.7 关键状态机</a></li>
+    <li class="l3"><a href="#s4-8">4.8 一致性与技术要点</a></li>
+    <li class="l2"><a href="#s5">5. 合规、风控与非功能</a></li>
+    <li class="l3"><a href="#s5-1">5.1 合规要求矩阵</a></li>
+    <li class="l3"><a href="#s5-2">5.2 风控规则</a></li>
+    <li class="l3"><a href="#s5-3">5.3 非功能要求与指标</a></li>
+    <li class="l2"><a href="#s6">6. 实施路线与对接确认</a></li>
+    <li class="l3"><a href="#s6-1">6.1 分期落地</a></li>
+    <li class="l3"><a href="#s6-2">6.2 与银行 / 通道确认清单</a></li>
+    <li class="l3"><a href="#s6-3">6.3 主要风险与应对</a></li>
+    <li class="l2"><a href="#s7">7. 通联渠道分析（中信为主）</a></li>
+    <li class="l3"><a href="#s7-1">7.1 接口能力对比</a></li>
+    <li class="l3"><a href="#s7-2">7.2 缺失能力汇总</a></li>
+    <li class="l3"><a href="#s7-3">7.3 核心流程时序图</a></li>
+    <li class="l3"><a href="#s7-4">7.4 适配约束与差异</a></li>
+    <li class="l2"><a href="#s8">8. 开发规划</a></li>
+    <li class="l3"><a href="#s8-1">8.1 估算口径与 AI 提效</a></li>
+    <li class="l3"><a href="#s8-2">8.2 阶段与系统搭建</a></li>
+    <li class="l3"><a href="#s8-3">8.3 模块开发周期</a></li>
+    <li class="l3"><a href="#s8-4">8.4 里程碑与排期</a></li>
+    <li class="l3"><a href="#s8-5">8.5 资源与质量门禁</a></li>
+    <li class="l3"><a href="#s8-6">8.6 风险与调整规则</a></li>
+    <li class="l2"><a href="#s9">9. 附录：术语表</a></li>
+  </ul>
+</nav>
+
+<main>
+<section class="summary" aria-label="一页速览">
+  <h2>一页速览</h2>
+  <div class="cards">
+    <div class="card"><h4>资金路径</h4><p>消费者 → 持牌收单机构 → 商户监管专户 → 核销确认 → 逐笔 / 批量解付 → 门店 / 总部结算户或商户银行子账户；商户子账户可提余额可主动提现至绑定银行卡 / 对公户；退款沿原路返回。平台只传递信息与指令，不持有资金。</p></div>
+    <div class="card"><h4>核心原则</h4><p>资金不过平台账户、不做资金池、不碰二清；未确认不解付；本金与赠额分账；只退实付本金、优先原路退回；每一笔指令、回执、对账可追溯。</p></div>
+    <div class="card"><h4>关键能力</h4><p>商户与账户、储值产品、会员卡账、充值收单、核销确认、解付与加盟分账、商户提现、退款、多源对账、监管报送、风控与异常处置。</p></div>
+    <div class="card"><h4>落地关键</h4><p>与银行确认账户层级、存管比例口径、异议期、解付与分账能力、子账户提现能力、退款路径、异步回执和对账文件；与通道确认收单结算与退款时效。</p></div>
+  </div>
+  <div class="callout rule"><b>主要结论：</b>银行托管模式的关键不在于“把钱放进银行”，而在于把<b>资金控制权、业务指令权、消费者确认权、核销履约事实</b>分离，并用状态机、回执和对账形成闭环。银行负责管钱，平台负责管账与指令，商户负责经营与履约，监管负责备案与监督。</div>
+</section>
+
+<section id="s1">
+  <h2 id="s1h"><span class="num">1</span>模式定义与边界</h2>
+
+  <h3 id="s1-1">1.1 模式定义与参与方</h3>
+  <p>银行托管模式（本文亦称“银行存管 / 监管专户模式”）是指在预付式消费场景下，由发卡或售卡商户（通常为品牌总部）在合作银行开立预收资金监管专户，消费者预付资金经持牌支付机构或银行收单后直接进入监管专户；银行依据存管协议和平台指令办理资金入账、解付、分账、子账户提现、退款等；平台提供 SaaS 业务系统、会员卡账、核销确认、指令生成、对账与合规报送，不持有客户资金、不参与资金清算。</p>
+
+  <div class="table-wrap"><table>
+    <thead><tr><th>参与方</th><th>核心职责</th><th>明确不做什么</th></tr></thead>
+    <tbody>
+      <tr><td><strong>发卡 / 售卡商户</strong><br>（品牌总部或门店）</td><td>作为发卡和履约主体；完成备案、签约、开户；发行储值产品并按约履约；对消费者权益承担责任；向平台和银行提供真实资料。</td><td>不挪用预收资金；不以平台名义发卡；不通过格式条款排除消费者权利。</td></tr>
+      <tr><td><strong>合作银行</strong><br>（存管银行）</td><td>开立监管专户、子账户及结算户；保管预收资金；按存管协议与有效指令办理入账、解付、分账、子账户提现、退款；提供余额、流水、回单、对账单；配合监管协查。</td><td>不参与商户经营决策；不替代平台进行业务审核；不承担平台系统运营责任。</td></tr>
+      <tr><td><strong>支付机构 / 收单机构</strong></td><td>负责消费者支付收单、支付结果通知、原路退款；按结算周期将资金结算至监管专户；提供交易对账文件。</td><td>不提供储值卡账、权益、核销确认和商家运营能力；不沉淀、挪用客户资金。</td></tr>
+      <tr><td><strong>平台（技术服务方）</strong></td><td>提供商户与门店管理、储值产品、会员与卡账、充值与核销、解付 / 分账 / 提现 / 退款指令、对账、监管报送、风控和运营工具。</td><td>不吸储、不设资金池、不无证从事资金清算；不以自身账户过渡客户资金；不代替银行执行划拨。</td></tr>
+      <tr><td><strong>消费者</strong></td><td>购买储值产品、在门店消费并确认核销；查询余额与流水；申请退款 / 退卡；投诉与维权。</td><td>—</td></tr>
+      <tr><td><strong>监管部门</strong></td><td>受理备案、监督检查、风险处置、消费者权益保护；要求平台或银行报送数据。</td><td>不直接参与日常交易处理。</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout"><b>分工口诀：</b>银行管钱、平台管账与指令、商户管经营与履约、消费者做确认、监管做备案与监督。任何一方越位，都会把普通 SaaS 变成资金或合规风险。</div>
+
+  <h3 id="s1-2">1.2 边界与红线</h3>
+  <ul>
+    <li><strong>资金隔离：</strong>消费者预付款全部进入以发卡商户为开户主体的监管专户；平台账户不得作为资金过渡户，平台不得沉淀、挪用或占用预收资金。</li>
+    <li><strong>提现边界：</strong>商户提现只可动用商户银行子账户中属于商户自有资金的可提余额，并划转至与商户主体一致的绑定银行卡或对公户；不得从消费者预付款监管专户直接提现，也不得突破存管留存要求。</li>
+    <li><strong>牌照与二清边界：</strong>收单、支付、付款、清分由持牌支付机构或银行完成；平台只生成并传递信息与指令，不从事资金清算，避免“先归集到平台再转付商户”形成资金池和二清风险。</li>
+    <li><strong>发行主体：</strong>储值卡 / 储值产品的发行与兑付责任主体是商户或品牌方；平台不代发卡，不承担兑付责任，协议须写清责任边界。</li>
+    <li><strong>消费者权益：</strong>系统内置电子合同、告知与披露、七日无理由退款、退款计算、格式条款校验、停业 / 迁移公告和投诉处理；不得以“收款不退、丢卡不补、限制转卡”等条款排除或限制消费者权利。</li>
+    <li><strong>费用边界：</strong>平台 SaaS 年费、交易服务费等原则上从商户自有资金账户按协议收取，不得直接从消费者预付款余额中扣收；具体以存管协议、银行规则和监管口径为准。</li>
+    <li><strong>业务边界：</strong>不做余额理财、消费贷、刚性兑付或非法吸储；银行授信、保函、履约保险由银行等持牌机构独立决策，平台不得承诺收益或兜底。</li>
+  </ul>
+
+  <div class="callout warn"><b>银行托管不等于平台免责：</b>平台仍应承担商户准入、主体识别、交易风控、信息披露、数据报送、投诉处理和系统安全等责任。责任边界以协议、监管要求和平台实际掌握的事实为准。</div>
+
+  <h3 id="s1-3">1.3 与其他资金管理方式的关系</h3>
+  <p>银行托管是地方规则允许的多种预收资金管理方式之一。系统架构上应以“存管适配层”做抽象：首期落地银行托管，但不要把银行接口、账户层级和状态码写死在业务模块中，便于后续扩展其他方式。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>方式</th><th>资金控制方式</th><th>常见适用</th><th>对系统的关键要求</th></tr></thead>
+    <tbody>
+      <tr><td>银行存管 / 监管专户</td><td>银行按存管协议和平台指令划拨、留存</td><td>餐饮、零售、连锁加盟等预付场景</td><td>开户与绑定、余额查询、解付 / 分账 / 提现 / 退款指令、异步回执、对账文件</td></tr>
+      <tr><td>服务信托</td><td>信托公司受托管理，财产独立</td><td>部分地区、较大余额或特定资金管理方案</td><td>信托专户、划款指令、与信托机构的对账和报送</td></tr>
+      <tr><td>数字人民币智能合约</td><td>合约按核销条件自动释放资金</td><td>试点地区、教培 / 健身等场景</td><td>数币钱包、合约模板、核销事件触发、回执与对账</td></tr>
+      <tr><td>公证提存</td><td>公证机构提存与管理</td><td>特定区域、争议或风险场景</td><td>提存指令、材料存证、司法衔接</td></tr>
+      <tr><td>保函 / 履约保证保险</td><td>用保函或保险冲抵部分存管要求</td><td>补充或替代部分资金留存</td><td>保函 / 保单台账、额度与有效期、与存管比例联动</td></tr>
+    </tbody>
+  </table></div>
+</section>
+<section id="s2">
+  <h2 id="s2h"><span class="num">2</span>账户体系与资金链路</h2>
+
+  <h3 id="s2-1">2.1 账户结构</h3>
+  <p>银行托管模式的账户结构必须服从一个前提：<strong>开户主体与发卡主体、收款主体、核销主体保持一致或可追溯</strong>。建议的账户层级如下（是否支持子账户、能否直接分账，以合作银行实际能力为准）。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>账户类型</th><th>开户 / 持有主体</th><th>主要用途</th><th>资金流向</th><th>控制 / 监督</th></tr></thead>
+    <tbody>
+      <tr><td><strong>预收资金监管专户</strong><br>（母户）</td><td>发卡商户 / 品牌总部（与发卡主体一致）</td><td>归集消费者预付款；留存符合存管比例要求的资金；作为解付与退款的出款账户</td><td>充值收单入账；解付、分账、退款出账</td><td>银行按存管协议监管；平台生成指令；商户不可自由支取</td></tr>
+      <tr><td><strong>监管子账户 / 商户银行子账户</strong><br>（银行支持时）</td><td>商户 / 门店 / 加盟商等权利主体</td><td>门店或加盟商维度的明细核算、分账收款、解付回款；其中属于商户自有资金的可提余额，支持商户主动提现至绑定卡 / 对公户</td><td>母户分账 / 解付转入；提现出账至绑定卡；或留存</td><td>银行管理；平台以台账辅助核算，并按可提余额发起提现指令</td></tr>
+      <tr><td><strong>商户结算户 / 自有资金户</strong></td><td>商户 / 门店 / 总部</td><td>接收已解付的合法经营收入；支付平台服务费、通道费等</td><td>监管户 / 子账户转入；对外支付</td><td>商户自主支配</td></tr>
+      <tr><td><strong>平台服务费账户</strong></td><td>平台</td><td>收取 SaaS 年费、交易服务费等</td><td>商户自有资金户转入</td><td>平台</td></tr>
+      <tr><td><strong>收单待清算户 / 备付金账户</strong></td><td>持牌支付机构</td><td>收单资金过渡、退款、结算至监管户</td><td>消费者 → 支付通道 → 监管专户</td><td>持牌机构及监管机构</td></tr>
+      <tr><td><strong>退款资金（逻辑账户）</strong></td><td>—</td><td>原路退回消费者的资金路径标识</td><td>监管专户 → 原支付渠道 → 消费者</td><td>银行、支付通道、平台退款单</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout warn"><b>落地要点：</b>若合作银行不支持子账户或多级账簿，可采用“监管母户 + 平台辅助核算（门店 / 加盟商台账） + 解付直接到各权利主体结算户”的过渡结构；此时门店回款、分账和对账能力较弱，必须在协议中明确，并评估是否需要更换银行或增加通道方案。</div>
+  <div class="callout"><b>提现前提：</b>商户提现仅适用于银行提供独立“商户银行子账户”、且账户余额中属于商户自有资金的部分。若银行将子账户余额全部视为监管资金，则须先按银行规则完成解付到商户结算户，再由商户自主支配；平台不得从监管专户直接发起提现，也不得把消费者预付款的可解付额当作可提现余额。</div>
+
+  <div class="kv">
+    <div class="item"><b>开户主体一致</b><span>监管专户开户主体 = 储值产品发行主体 = 合同收款主体；加盟店若为独立发卡主体，应单独开户、单独核算。</span></div>
+    <div class="item"><b>账户变更控制</b><span>门店、加盟商或商户的结算 / 提现收款账户绑定与变更须双人复核、审批留痕，并通过银行校验户名一致性；变更期间的解付与提现可暂缓。</span></div>
+    <div class="item"><b>资金可见性</b><span>平台可查询余额与流水用于展示和风控，但资金实际控制权在银行；平台不得将查询结果当作可自由支配资金。</span></div>
+  </div>
+
+  <h3 id="s2-2">2.2 端到端业务泳道</h3>
+  <p>下面用泳道概括“充值—消费—解付 / 分账—商户提现—退款—对账”的跨角色协作。可以看出：<strong>资金流发生在消费者、支付通道、监管专户、商户银行子账户 / 结算户与商户绑定收款账户之间；平台传递的是业务信息与指令。</strong></p>
+  <div class="table-wrap"><table class="swim">
+    <thead><tr><th>阶段</th><th>消费者</th><th>门店 / 收银</th><th>平台</th><th>支付通道</th><th>存管银行</th></tr></thead>
+    <tbody>
+      <tr><td>① 充值 / 售卡</td><td>选择储值产品并支付</td><td>引导充值、收款</td><td>校验、下单、卡账记账、通知</td><td>收单、结算至监管专户</td><td>监管专户入账、回执 / 对账</td></tr>
+      <tr><td>② 消费核销</td><td>出示付款码 / 确认消费</td><td>发起核销、打印小票</td><td>校验、试算、扣减、生成核销单</td><td>—（组合支付时收单）</td><td>—（记录与对账）</td></tr>
+      <tr><td>③ 解付 / 分账</td><td>—</td><td>对账、确认回款</td><td>生成解付与分账指令、风控校验</td><td>付款时参与执行</td><td>按指令划拨、分账、回执</td></tr>
+      <tr><td>④ 商户提现</td><td>—</td><td>—</td><td>受理申请、校验可提余额、生成提现单</td><td>—</td><td>按指令从商户银行子账户提现、回执 / 退票</td></tr>
+      <tr><td>⑤ 退款 / 退卡</td><td>申请退款、原路收款</td><td>受理或协助</td><td>计算、审核、生成退款指令</td><td>原路退款</td><td>监管专户出款、回执</td></tr>
+      <tr><td>⑥ 对账 / 报送</td><td>查询余额与流水</td><td>查看结算单</td><td>多源对账、差错处理、监管报送</td><td>提供交易与退款对账文件</td><td>提供余额、流水、回单与对账单</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="callout"><b>时点原则：</b>卡账余额的确认时点应与资金到账、银行回执和协议口径一致。若为提升体验需要在支付成功时即显示余额，建议在卡账中保留“在途 / 待入账”标识，并设置单笔与日累计在途限额；支付成功但银行未入账的订单进入挂账与差错处理，不得静默转为可用余额。</div>
+
+  <h3 id="s2-3">2.3 账务映射与收入确认</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>事件</th><th>资金侧（银行）</th><th>平台业务台账</th><th>会计 / 收入影响</th></tr></thead>
+    <tbody>
+      <tr><td>充值 / 售卡</td><td>监管专户增加实收金额</td><td>卡账本金增加实付金额、赠额增加赠送金额；生成批次与流水</td><td>预收账款 / 合同负债增加；赠额单独台账，具体会计处理按准则与审计口径确认</td></tr>
+      <tr><td>消费确认</td><td>资金不划转（或按解付模式执行）</td><td>卡账按本金 / 赠额扣减；生成核销单 / 履约单；标记待解付</td><td>合同负债减少，按实际履约主体确认收入；跨店核销按消费门店拆分收入</td></tr>
+      <tr><td>解付</td><td>监管专户 → 门店 / 总部结算户或子账户</td><td>解付单、回执、结算明细更新</td><td>平台不确认资金收入；商户侧按合同确认收入与结算</td></tr>
+      <tr><td>加盟分账</td><td>监管专户 → 总部 / 加盟商 / 门店等权利主体</td><td>分账单、分账明细、结算单</td><td>各权利主体按合同确认收入 / 费用；退款时按规则冲回</td></tr>
+      <tr><td>商户提现</td><td>商户银行子账户 → 商户绑定银行卡 / 对公户</td><td>提现单、提现流水、手续费、银行回执</td><td>商户子账户余额减少；属于商户自有资金划转，平台不确认收入；手续费按承担方处理</td></tr>
+      <tr><td>平台服务费 / 通道费</td><td>商户自有资金户 → 平台 / 通道</td><td>费用账单、手续费台账</td><td>平台确认服务费收入；商户确认费用；通道费按承担方处理</td></tr>
+      <tr><td>退款</td><td>监管专户 → 原支付渠道 → 消费者</td><td>退款单、卡账扣减或注销、通知</td><td>合同负债减少；已确认收入的按规则冲回</td></tr>
+      <tr><td>预收余额监控</td><td>监管专户与子账户余额</td><td>预收余额、已核销未解付、在途、冻结、商户子账户可提余额等台账</td><td>支持存管比例、预收余额上限与长期挂账预警</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">注：上表为业务口径示意，不构成会计或税务意见。会计科目、收入确认时点、赠额处理、手续费归属应由财务、审计和税务顾问确认。涉及的税务规则（售卡不征税、消费时确认收入、跨店核销拆收入、普票备注等）应配置在财税引擎中并留存凭证。</p>
+
+  <h3 id="s2-4">2.4 存管比例与可用解付额</h3>
+  <p>银行托管模式的核心规则是“<strong>留存够、才能付</strong>”。平台需要把存管比例、计算基数、解付模式等做成可配置参数，并在每次解付前实时计算和校验可用额度。</p>
+  <div class="callout"><b>计算口径（示意，最终以银行和监管口径为准）：</b><br>
+  留存要求 = 计算基数 × 存管比例<br>
+  可用解付额 = 监管专户可用余额 − 留存要求 − 冻结 / 止付金额 − 在途解付 − 待退款 / 争议预留</div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>参数</th><th>示例 / 取值</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>存管比例</td><td>20% / 30% / 40% 等</td><td>按主体类型、地区、行业和协议配置；不得在代码中硬编码</td></tr>
+      <tr><td>计算基数</td><td>上季预收余额 / 日均余额 / 期末余额</td><td>以存管协议和当地监管办法为准；不同口径会导致可用额差异</td></tr>
+      <tr><td>解付模式</td><td>核销确认后逐笔 / 日终批量 / 异议期（T+N）</td><td>银行可能要求人工审核或异议期无异议后拨付；需在协议中明确</td></tr>
+      <tr><td>到账时效</td><td>T+0 / T+1 / 协议约定</td><td>直接决定商户体验；需与通道和银行确认</td></tr>
+      <tr><td>单卡限额</td><td>记名卡单张不超过 5,000 元；不记名卡不超过 1,000 元</td><td>按现行单用途卡规则，具体适用以监管解释和产品类型为准</td></tr>
+      <tr><td>预收余额上限</td><td>如：不超过上一年度主营业务收入的 40%</td><td>部分地区的附加要求，按地区参数化并做预警</td></tr>
+      <tr><td>冻结 / 止付</td><td>风控、争议、司法协查、商户风险</td><td>冻结金额计入可用解付额扣减项；解冻需审批留痕</td></tr>
+      <tr><td>超额预警阈值</td><td>由运营和风控配置</td><td>低于存管比例、单日解付过大、退款激增等触发预警</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout rule"><b>示例：</b>某商户上季预收余额 1,000 万元，存管比例 20%，则留存要求为 200 万元；当前监管专户余额 800 万元，其中冻结 50 万元、在途解付 100 万元、待退款 / 争议预留 30 万元，则可用解付额 = 800 − 200 − 50 − 100 − 30 = <strong>420 万元</strong>。</div>
+  <div class="callout"><b>商户可提现余额（与可用解付额区分）：</b>可提现余额 = 商户银行子账户可用余额 − 冻结 / 止付金额 − 在途提现 − 手续费 − 其他保留。提现只核减商户子账户可提余额，不改变监管专户中消费者预付款的留存要求；最终以银行返回的可提余额和流水为准。</div>
+  <div class="callout warn"><b>注意：</b>示例仅用于说明计算方法。平台展示的可用解付额必须与银行系统及对账结果保持一致；如出现差异，应先挂起相关解付指令并进入对账 / 差错处理，不得以平台单方计算结果强行出款。</div>
+</section>
+<section id="s3">
+  <h2 id="s3h"><span class="num">3</span>核心流程</h2>
+  <p>本章按业务发生顺序梳理 11 个核心流程。每个流程给出参与方、触发条件、主要步骤、关键产物与异常处理。不同银行的账户层级、审核方式和回执时效会有差异，但“<strong>主体一致、核销确认、可提 / 可解付额度校验、指令留痕、对账闭环</strong>”这五个控制点不变。</p>
+
+  <div class="process">
+    <h3 id="s3-1">3.1 商户入驻、开户与签约</h3>
+    <div class="meta-line"><span class="tag">参与方：商户、平台、银行</span><span class="tag">触发：商户入驻申请</span><span class="tag">产物：商户号、监管专户 / 子账户、协议、参数</span></div>
+    <ol class="steps">
+      <li><b>提交资料：</b>营业执照、法人 / 经办人身份信息、品牌授权链、加盟合同、门店清单、结算账户信息、业务与储值方案。</li>
+      <li><b>平台准入审核：</b>核验主体真实性、经营范围、品牌与加盟关系、风险名单；识别发卡主体、收款主体、履约主体，避免“名实不符”。</li>
+      <li><b>银行 KYB / 开户：</b>银行核验资料并开立监管专户、子账户、结算户，或绑定已有账户；明确账户层级、开户主体与可用权限。</li>
+      <li><b>签署协议：</b>平台—银行—商户（必要时含门店 / 加盟商）签署存管、收单、服务等协议；写清存管比例、解付模式、异议期、退款路径、费用承担与责任边界。</li>
+      <li><b>参数配置：</b>按地区、主体类型、行业配置存管比例、计算基数、限额、解付模式、对账频率、费率与分账规则。</li>
+      <li><b>门店与权限：</b>绑定门店 / 加盟商及结算账户；配置操作员、角色权限、审批流与双人复核规则。</li>
+      <li><b>启用与验证：</b>启用商户；在首笔正式交易前用小额资金验证“充值入账—核销确认—解付—对账”全链路；同步生成备案所需基础信息。</li>
+    </ol>
+    <div class="callout warn"><b>异常与状态：</b>资料补正、开户失败、主体名称或账户户名不一致、门店归属或加盟关系变更、重复开户。商户状态建议为：草稿 → 审核中 → 待开户 → 待签约 → 启用 / 冻结 / 注销。开户主体与发卡主体不一致的，必须先解决主体问题再上线。</div>
+  </div>
+
+  <div class="process">
+    <h3 id="s3-2">3.2 储值产品上架与合同披露</h3>
+    <div class="meta-line"><span class="tag">参与方：商户 / 总部、平台合规与运营</span><span class="tag">触发：产品创建或变更</span><span class="tag">产物：产品版本、合同模板 / 快照、披露页</span></div>
+    <ol class="steps">
+      <li><b>创建产品：</b>名称、面值、本金 / 赠额结构、折扣、有效期、适用品牌与门店范围、限购规则、退卡与退款规则。</li>
+      <li><b>规则校验：</b>校验单卡限额、地区预收余额上限、价格与促销规则、格式条款合规性；识别需要特别提示的风险点。</li>
+      <li><b>合同与告知：</b>选择电子合同模板，配置退卡规则、退款规则、信息披露页；通过电子签章或可靠存证方式留存签署与告知记录。</li>
+      <li><b>审批与发布：</b>经合规 / 风控 / 运营审批后发布；产品与合同均需版本化并明确生效时间。</li>
+      <li><b>渠道同步：</b>同步至消费者小程序、门店收银、POS 和 ISV 接口；下架或变更时保留历史版本，不得追溯修改已售订单的合同与规则。</li>
+    </ol>
+    <div class="callout"><b>关键控制：</b>产品快照随订单保存，包括面值、本金 / 赠额、折扣、退卡规则与合同版本；已售卡按销售时规则执行。上架前完成格式条款与限额校验，变更时评估对存量订单的影响。</div>
+  </div>
+
+  <div class="process green">
+    <h3 id="s3-3">3.3 充值 / 售卡与入账</h3>
+    <div class="meta-line"><span class="tag">参与方：消费者、门店 / 收银、平台、支付通道、银行</span><span class="tag">触发：消费者购买储值产品</span><span class="tag">产物：充值单、支付流水、银行入账流水、卡账批次</span></div>
+    <div class="flow">
+      <div class="step"><span class="n">1</span><b>选择储值产品并下单</b><small>消费者端 / 门店收银</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">2</span><b>校验与收单支付</b><small>限购、限额、产品状态；支付通道或银行收单</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">3</span><b>资金结算至监管专户</b><small>按 T+1 或协议周期结算</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">4</span><b>银行入账与回执</b><small>入账流水、回单 / 对账文件</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">5</span><b>卡账开卡 / 入账</b><small>本金、赠额分账户，批次与流水</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">6</span><b>通知与对账</b><small>消费者凭证；三方流水勾兑</small></div>
+    </div>
+    <ol class="steps">
+      <li><b>下单：</b>生成充值订单，记录商户、门店 / 渠道、产品版本、实付金额、赠额、支付方式与订单号。</li>
+      <li><b>校验：</b>产品可售状态、单卡 / 单笔 / 累计限额、商户与门店状态、支付能力、风险名单。</li>
+      <li><b>收单：</b>调起支付通道或银行收单；支付结果回调必须验签；重复回调按幂等处理。</li>
+      <li><b>入监管专户：</b>收单机构按结算周期将资金结算至监管专户；银行入账并产生流水与回执（或日终对账文件）。</li>
+      <li><b>卡账记账：</b>按“已确认入账”记录本金 / 赠额分账户、批次、余额与流水；尚未收到银行入账确认的，进入在途 / 待确认，不得静默作为可用余额。</li>
+      <li><b>通知与凭证：</b>通知消费者与门店，生成电子凭证；电子合同与产品快照随订单存档。</li>
+      <li><b>对账：</b>支付流水、银行入账流水、卡账三方匹配；差异进入挂账与差错处理。</li>
+    </ol>
+    <div class="callout warn"><b>异常处理：</b>支付成功但未入账、重复支付、金额或订单信息不一致、入账延迟、超额、支付后退单。建议以“商户号 + 订单号 + 支付流水号 / 银行流水号”作为幂等与匹配键；异常进入挂账、补单、原路退款或人工处理，保留全链路日志。</div>
+  </div>
+
+  <div class="process">
+    <h3 id="s3-4">3.4 消费核销与消费者确认</h3>
+    <div class="meta-line"><span class="tag">参与方：消费者、门店 / 收银、平台</span><span class="tag">触发：门店发起消费或消费者出示付款码</span><span class="tag">产物：核销单 / 履约单、确认凭证、待解付明细</span></div>
+    <div class="flow">
+      <div class="step"><span class="n">1</span><b>门店发起核销</b><small>扫码 / 手机号 / 卡号，输入消费金额</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">2</span><b>平台校验与试算</b><small>门店授权、卡状态、余额、扣减顺序、组合支付</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">3</span><b>消费者确认</b><small>扫码 / 短信 / 免密阈值；记录确认凭证</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">4</span><b>卡账扣减与核销单</b><small>本金 / 赠额扣减，生成履约单</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">5</span><b>标记待解付</b><small>进入解付与对账队列</small></div>
+    </div>
+    <ol class="steps">
+      <li><b>发起：</b>门店收银扫描消费者付款码、手机号或卡号，输入消费金额；支持储值 + 其他方式组合支付。</li>
+      <li><b>校验：</b>商户、门店、加盟授权关系；卡 / 产品状态、适用门店、余额、限额、黑名单。</li>
+      <li><b>试算与锁价：</b>按配置计算折扣与扣减顺序（如先赠额后本金），锁定本次消费使用的价格与规则，避免并发或调价导致金额不一致。</li>
+      <li><b>消费者确认：</b>通过扫码、短信或限额内免密方式确认；记录确认方式、时间、设备、订单号与金额；<strong>未确认超时的订单应关闭或转入争议，不得默认通过</strong>。</li>
+      <li><b>扣减与生成的单据：</b>扣减卡账本金 / 赠额，生成核销单与履约单，记录核销门店、实际消费金额、储值支付金额与分账归属。</li>
+      <li><b>通知与小票：</b>通知消费者；门店小票体现储值支付明细；同步电子凭证。</li>
+      <li><b>对账：</b>核销明细进入待解付队列，并与银行 / 通道对账。</li>
+    </ol>
+    <div class="callout rule"><b>关键控制：</b>消费者确认是解付前提；跨店核销按消费门店确认收入与分账归属；核销主体应与合同主体、加盟授权关系一致。撤销 / 冲正只允许在解付前按规则执行；已解付的须走退款或追偿流程。</div>
+    <div class="callout warn"><b>异常处理：</b>未确认、余额不足、重复核销、跨店权限不足、加盟店拒收、网络超时、撤销 / 冲正。重复核销以订单幂等键拦截；门店拒收需支持总部协调、消费者转店或退款。</div>
+  </div>
+
+  <div class="process green">
+    <h3 id="s3-5">3.5 解付</h3>
+    <div class="meta-line"><span class="tag">参与方：平台、银行、商户 / 门店 / 加盟商</span><span class="tag">触发：核销确认后逐笔或批量触发</span><span class="tag">产物：解付单、银行回执、结算明细</span></div>
+    <div class="flow">
+      <div class="step"><span class="n">1</span><b>生成待解付明细</b><small>按逐笔 / 批量 / 异议期聚合；剔除撤销、退款、争议</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">2</span><b>风控与额度校验</b><small>可用解付额、留存比例、黑名单、限额、收款账户</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">3</span><b>生成并发送指令</b><small>解付单 + 分账明细；幂等键；银行接口 / 银企直连</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">4</span><b>银行审核与划拨</b><small>扣减监管户；入结算户 / 子账户</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">5</span><b>回执与状态更新</b><small>同步 / 异步回执；失败重试或人工复核</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">6</span><b>对账与归档</b><small>银行对账文件、结算单、审计留痕</small></div>
+    </div>
+    <ol class="steps">
+      <li><b>生成待解付：</b>核销确认后，按逐笔、日终批量或异议期模式生成待解付明细；剔除已撤销、已退款、争议中和被冻结的核销单。</li>
+      <li><b>校验：</b>检查可用解付额、存管留存比例、单笔 / 单日限额、黑名单与止付状态、收款账户有效性、加盟授权期间与分账规则有效性。</li>
+      <li><b>生成指令：</b>生成解付单和分账明细，使用全局唯一幂等键；发送银行（API / 银企直连 / 银行前置）。</li>
+      <li><b>银行执行：</b>银行按协议审核、扣减监管户并划转至门店 / 加盟商 / 总部结算户或子账户；支持同步受理、异步回执。</li>
+      <li><b>回执处理：</b>根据银行回执更新解付单状态；失败按原因重试或转人工；部分成功需逐笔记录，不得整体标记成功。</li>
+      <li><b>对账与归档：</b>解付单、分账明细、银行流水、回单与结算单勾兑；差异进入对账差错；完整归档备查。</li>
+    </ol>
+    <div class="callout warn"><b>规则与异常：</b>解付时效（T+0 / T+1）、是否设置异议期（如核销后 N 个工作日无异议再拨付）以协议和银行规则为准。银行退回常见原因包括账户异常、余额不足（留存占用）、重复指令、金额不一致、银行维护；重试必须复用原幂等键，已受理指令不得由平台单方修改或撤销。平台服务费、通道费不得从监管专户中的消费者预付款直接扣收。</div>
+  </div>
+  <div class="process purple">
+    <h3 id="s3-6">3.6 商户提现（银行子账户余额提现）</h3>
+    <div class="meta-line"><span class="tag">参与方：商户 / 门店 / 加盟商、平台、存管银行</span><span class="tag">触发：商户主动发起提现申请</span><span class="tag">产物：提现单、银行回执、提现流水、电子回单</span></div>
+    <div class="flow">
+      <div class="step"><span class="n">1</span><b>商户申请</b><small>选择银行子账户、提现金额、绑定银行卡 / 对公户</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">2</span><b>可提余额校验</b><small>扣减冻结、在途提现、手续费、其他保留</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">3</span><b>收款账户校验</b><small>绑定关系、户名一致、账户状态、变更审批</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">4</span><b>生成提现单</b><small>幂等键、限额 / 频次、审核、状态机</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">5</span><b>银行执行提现</b><small>银行子账户 → 商户绑定银行卡 / 对公户</small></div>
+      <div class="ar">→</div>
+      <div class="step"><span class="n">6</span><b>回执与对账</b><small>同步 / 异步回执、失败退票、提现流水、电子回单</small></div>
+    </div>
+    <ol class="steps">
+      <li><b>申请与范围确认：</b>商户在商户后台选择提现的银行子账户、金额、收款银行卡 / 对公户与用途。该余额必须是解付 / 分账后属于商户的可提资金，不是监管专户中的消费者预付款；若银行不支持子账户提现，则转入“商户自助提现（银行网银）”或线下提现流程，平台仅登记与对账。</li>
+      <li><b>可提余额校验：</b>按银行返回的子账户可用余额扣除冻结 / 止付、在途提现、手续费和其他保留，计算可提现余额；同时校验单笔 / 单日 / 单月限额、最低提现金额、频次、时间窗口和商户风险状态。</li>
+      <li><b>收款账户校验：</b>核实收款银行卡 / 对公户已绑定且状态正常、户名与商户子账户主体一致、变更已走双人复核或审批；户名不一致、账户冻结或绑定未生效时拒绝或转人工。</li>
+      <li><b>生成提现单：</b>生成全局唯一提现单号和幂等键，记录可提余额快照、金额、手续费、收款账户和申请渠道；大额、异常时段或高风险商户按规则进入人工审核。</li>
+      <li><b>发送银行：</b>指令中心调用银行商户子账户提现接口（如银行支持），由银行校验子账户余额并执行划转；平台不得直接修改子账户余额，也不得从消费者预付款监管专户直接提现。</li>
+      <li><b>回执处理：</b>区分银行已受理、处理中、成功、失败和退票；失败退票按原因重试或转人工，复用原提现单号与幂等键；部分成功须逐笔记录，不得整体标记成功。</li>
+      <li><b>对账与归档：</b>将提现单、银行流水、手续费、回单与对账文件勾兑；更新子账户可提余额与提现台账，差异进入对账差错处理。</li>
+    </ol>
+    <div class="callout warn"><b>与解付的区别：</b>解付由核销确认触发，资金从消费者预付款监管专户划至商户 / 门店 / 加盟商结算户或子账户，受存管比例和可用解付额约束；商户提现由商户主动发起，资金从商户银行子账户可提余额划至其绑定银行卡 / 对公户，受可提余额、限额、手续费和绑卡校验约束。两者指令类型、额度口径、审批流和对账科目必须分开，不能互相替代或混用。</div>
+  </div>
+
+  <div class="process purple">
+    <h3 id="s3-7">3.7 加盟分账与结算</h3>
+    <div class="meta-line"><span class="tag">参与方：平台、银行、总部 / 品牌方、加盟商、门店</span><span class="tag">触发：核销确认并生成解付 / 分账指令</span><span class="tag">产物：分账规则、分账明细、结算单</span></div>
+    <ol class="steps">
+      <li><b>规则配置：</b>按品牌、区域、门店和合同配置分账对象与比例，例如品牌使用费、加盟管理费、营业额抽佣、区域代理费；明确计算基数是核销额、储值支付额还是实收服务费，以及退款、优惠、赠额如何处理。</li>
+      <li><b>生成分账明细：</b>在消费核销确认后，按规则生成应向总部、加盟商、门店或区域代理支付的明细，与核销单、解付单建立关联。</li>
+      <li><b>校验：</b>核对合同有效期、门店归属、收款账户、分账比例、冻结与止付、留存比例；规则变更须明确生效时点，不追溯已确认核销。</li>
+      <li><b>指令执行：</b>银行支持分账 / 子账户划转的，由银行按指令直接分账至各收款方；不支持的，按协议先解付至总部或主商户，再按线下结算或另行委托处理，平台须清楚该过渡方案对资金隔离的影响。</li>
+      <li><b>回执处理：</b>记录分账成功、失败、部分成功；失败明细转重试或人工复核，不得覆盖原指令。</li>
+      <li><b>对账与结算：</b>按日 / 月生成对账单和结算单，核对银行流水与分账明细；平台服务费、通道费应从商户自有结算户或平台服务费账户收取，不从消费者预付款中直接扣除。</li>
+    </ol>
+    <div class="callout warn"><b>常见异常：</b>收款账户异常、合同或授权到期、规则变更、退款冲回、部分成功、加盟商与总部对账争议。退款导致已分账金额需要冲回的，按合同约定在下期分账扣回或由收款方补足，不能擅自扣减其他加盟商资金。</div>
+  </div>
+
+  <div class="process amber">
+    <h3 id="s3-8">3.8 退款与退卡</h3>
+    <div class="meta-line"><span class="tag">参与方：消费者、门店 / 商户、平台、支付通道、银行</span><span class="tag">触发：消费者申请退款或退卡</span><span class="tag">产物：退款单、原路退款流水、卡账变更、退款凭证</span></div>
+    <ol class="steps">
+      <li><b>提交申请：</b>消费者发起退卡或退款，提交订单、卡信息与原因；门店可代客发起，平台记录渠道与操作人。</li>
+      <li><b>资格与金额校验：</b>核对合同与购买时规则、卡 / 订单状态、是否已消费、已退金额、赠额与折扣、是否已过退卡期限、是否属于七日无理由等适用情形；按“实付本金 − 已退本金 − 已消费本金”的口径计算可退金额，赠额原则上不退，具体以合同和法规为准。</li>
+      <li><b>审核：</b>平台或商户按金额与规则审核；大额或异常申请转人工复核；形成退款决定与记录。</li>
+      <li><b>资金退回：</b>按原支付路径发起退款至消费者；银行 / 通道处理成功后记录退款流水和回执。原路失败时转挂账，按协议规定的替代方式处理，不移作他用。</li>
+      <li><b>卡账与合同处理：</b>扣减或注销卡账户，终止对应权益与赠额；更新订单、合同和电子凭证状态。</li>
+      <li><b>已解付情形的处理：</b>已解付给商户的消费款需按合同约定向商户追偿、由后续解付扣回或通过保证金处理；在争议未解决前，平台可对相关待解付款项发起冻结或暂停解付（以协议授权为限）。</li>
+      <li><b>对账与归档：</b>退款流水、卡账变化、银行回执进入对账；保存申请、审核、退款证据链。</li>
+    </ol>
+    <div class="callout warn"><b>异常处理：</b>重复退款、部分退款、原路退回失败、已解付后申请退款、赠额争议、卡已过期、消费者拒收退款或账户注销。退款必须幂等；同一订单不得超额退款；涉及已解付资金的，不能把平台自身垫付当作默认方案。</div>
+  </div>
+
+  <div class="process">
+    <h3 id="s3-9">3.9 对账与差错处理</h3>
+    <div class="meta-line"><span class="tag">参与方：平台、支付通道、银行、商户 / 总部</span><span class="tag">触发：实时回执、T+1 日终文件、月度结算</span><span class="tag">产物：对账批次、差异明细、调账记录、差错工单</span></div>
+    <ol class="steps">
+      <li><b>获取对账数据：</b>银行回执 / 对账文件、支付通道账单、平台支付流水、卡账流水、核销单、解付单、分账单、提现单、退款单。</li>
+      <li><b>标准化与匹配：</b>统一字段、金额、币种、时间和状态，按“商户号 + 订单号 + 支付流水号 / 银行流水号 + 业务单号”匹配；分别完成支付—入账、核销—卡账、核销—解付、解付—银行流水、分账—收款、提现—银行流水、退款—原路七组勾兑。</li>
+      <li><b>差异分类：</b>长款（银行 / 通道有、平台无）、短款（平台有、银行 / 通道无）、单边账、金额不符、状态不一致、重复入账、退款未到账、分账差异、时间性在途差异、手续费差异。</li>
+      <li><b>自动补偿：</b>可确定的在途、延迟、状态不同步，按规则查询、重试、补记账；所有补偿动作必须留痕并保持幂等。</li>
+      <li><b>人工工单：</b>不能自动消除的差异进入差错工单，由财务 / 运营复核；调账须审批，记录原因、证据和操作人，禁止直接改原始流水。</li>
+      <li><b>对账结论与归档：</b>生成对账报告，确认或挂起对账批次；核对银行监管账户余额、留存要求、可用解付额和商户子账户可提余额，差异反馈到商户结算单与监管报表。</li>
+    </ol>
+    <div class="callout rule"><b>对账原则：</b>以银行资金回执和银行对账文件作为资金到账、解付完成的确认依据；以平台卡账和核销单作为权益与收入确认依据。对账结果驱动状态，原始凭证不可篡改；日终对账应在 T+1 内完成，未平账项不得静默关闭。</div>
+  </div>
+
+  <div class="process purple">
+    <h3 id="s3-10">3.10 监管报送与信息披露</h3>
+    <div class="meta-line"><span class="tag">参与方：平台、商户 / 发卡企业、银行、监管机构</span><span class="tag">触发：备案、定期报送、重大事项、消费者查询</span><span class="tag">产物：备案信息、报送文件、披露页、公告与回执</span></div>
+    <ol class="steps">
+      <li><b>识别报送范围：</b>按地区、主体类型和业务范围识别备案、变更、注销、年度报告、预收余额、资金存管、发卡 / 售卡 / 核销 / 退卡、投诉处理、重大事项等报送要求。</li>
+      <li><b>数据归集与校验：</b>从卡账、交易、银行对账、退款和存管账户取数，校验完整性、口径一致性与时间口径；同一指标不得多口径并存。</li>
+      <li><b>生成与报送：</b>按监管模板生成报表 / 文件，经复核后通过监管平台、银行接口或书面方式报送；保留报送版本、签名和提交记录。</li>
+      <li><b>回执与重报：</b>接收回执；被退回或数据有误的，查明原因并重报；重大事项按规则及时上报。</li>
+      <li><b>消费者信息披露：</b>在产品页、合同、小程序 / 门店公示备案信息、资金存管情况、退卡规则、投诉渠道；发生停业、迁址等情形，按法规要求提前公告并妥善处理卡内余额。</li>
+      <li><b>档案与责任：</b>备案材料、报送记录、回执、公告、合同与电子签名记录归档；备案与信息披露的第一责任主体是发卡企业 / 商户，平台提供数据和系统支持，不能替代其责任。</li>
+    </ol>
+  </div>
+
+  <div class="process green">
+    <h3 id="s3-11">3.11 异常与风险处置</h3>
+    <div class="meta-line"><span class="tag">参与方：平台、银行、商户、监管、客服 / 运营</span><span class="tag">触发：监控告警、投诉、银行通知、监管问询</span><span class="tag">产物：事件单、冻结 / 止付指令、处置报告</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>场景</th><th>发现方式</th><th>处置要点</th><th>预防</th></tr></thead>
+        <tbody>
+          <tr><td>商户闭店、失联或停止经营</td><td>经营监控、门店反馈、投诉</td><td>冻结解付与新充值；启动余额承接或退款安排；按地方规定公告；报告银行和监管</td><td>经营异常预警、预收余额监测、保证金 / 履约安排</td></tr>
+          <tr><td>加盟店拒收储值卡</td><td>消费者投诉、门店上报</td><td>核验加盟授权与合同；总部协调；支持转店、退款或替代处理</td><td>加盟合同明确兑付义务、保证金、投诉考核</td></tr>
+          <tr><td>支付成功但未入账</td><td>支付回调与银行入账对账差异</td><td>查单、确认在途；不提前释放权益；必要时挂账或原路退款</td><td>以银行入账确认驱动卡账、异常告警</td></tr>
+          <tr><td>解付回执异常 / 延迟</td><td>银行回执、状态查询、日终对账</td><td>按原幂等键查询或重试，禁止重复提交；区分处理中、失败、部分成功</td><td>幂等键、状态机、回执对账、阈值告警</td></tr>
+          <tr><td>退款失败或已解付后退款争议</td><td>退款回执、投诉、争议工单</td><td>原路失败进入挂账；已解付按合同追偿或后续扣回；保留证据</td><td>退款规则前置、争议预留、保证金</td></tr>
+          <tr><td>重复核销、套现或异常大额</td><td>规则监控、门店 / 员工行为分析</td><td>暂停交易、冻结资金、核实与调查、必要时报告</td><td>频次 / 地点 / 时间 / 金额规则、免密阈值、人工复核</td></tr>
+          <tr><td>银行接口或对账文件延迟</td><td>接口监控、文件到达 SLA</td><td>切换查询 / 人工通道；公告延迟；以银行确认数据为准；恢复后补对账</td><td>多通道适配、重试队列、对账文件到达告警</td></tr>
+          <tr><td>系统故障或数据不一致</td><td>监控告警、对账差异、客诉</td><td>先保护资金和指令不重复执行；启用应急预案、补数或回滚；保留日志</td><td>高可用、备份、演练、变更审批</td></tr>
+          <tr><td>监管问询或重大投诉</td><td>监管通知、舆情、客服升级</td><td>成立事件处理组；按口径提供资料；整改与报告；必要时暂停相关业务</td><td>合规评审、投诉台账、应急演练</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout rule"><b>处置原则：</b>先保障消费者资金安全和证据完整，再处置商户和业务；涉资操作须经审批，冻结 / 止付解除须有依据；所有异常形成事件单、处置记录和复盘报告。</div>
+  </div>
+</section>
+<section id="s4">
+  <h2 id="s4h"><span class="num">4</span>系统业务架构</h2>
+  <p>系统建设的目标不是把线下流程简单电子化，而是围绕“<strong>资金在银行、业务在平台、指令可追溯、对账可闭环</strong>”构建分层架构：消费者、门店和商户发起业务，平台负责产品、权益、核销、提现受理、指令与对账，银行负责监管账户开立、资金入账、解付执行、子账户提现执行与回执，监管和第三方服务在边界上提供校验、存证和披露支撑。</p>
+
+  <h3 id="s4-1">4.1 架构原则</h3>
+  <div class="principle">
+    <ol>
+      <li><b>资金与业务分离：</b>平台不沉淀消费者预付款，不自建资金池；充值资金直接进入银行监管专户，平台只保存业务订单、卡账和指令，不保存可支配客户资金。</li>
+      <li><b>指令与执行分离：</b>平台生成解付、分账、提现、退款等指令，银行核验并执行；平台不能直接划拨监管资金，也不能修改银行已受理的指令。</li>
+      <li><b>卡账与资金账分离：</b>卡账服务反映消费者权益，银行监管账户和流水反映资金；两者通过充值、核销、解付、退款、分账建立映射，并通过对账保持一致。</li>
+      <li><b>以银行回执为资金事实：</b>入账、解付、提现、退款、分账的结果以银行同步 / 异步回执和日终对账文件为准；平台本地状态用于展示和流程控制，不替代银行确认。</li>
+      <li><b>配置化与多银行适配：</b>账户层级、存管比例、计算基数、解付模式、提现规则、异议期、限额、费率、分账规则均参数化；银行接口和文件格式通过适配层隔离，避免业务代码绑定某一家银行。</li>
+      <li><b>最终一致 + 人工兜底：</b>跨银行、跨通道的链路按“本地事务 + 消息 / 重试 + 对账 + 人工工单”设计；对不能确定的结果，先挂起和查询，不盲目重发或手工改账。</li>
+      <li><b>全程留痕：</b>合同签署、消费者确认、风控审批、指令发送、银行回执、对账差异、人工调账和监管报送均保留不可篡改的操作与证据链。</li>
+      <li><b>商户资金与消费者预付款分账管理：</b>商户银行子账户中的可提余额属于商户自有资金，与监管专户中的消费者预付款分账核算；商户提现只核减商户子账户可提余额，不得挪用消费者预付款，也不得突破监管专户的留存要求。</li>
+    </ol>
+  </div>
+
+  <h3 id="s4-2">4.2 总体分层架构</h3>
+  <p>业务应用层在一个大框内按业务场景分为四组：商户与产品、会员与交易、资金与结算、合规与运营；同一模块的能力可跨场景复用，但所有资金类动作仍统一经指令中心和银行适配层执行。</p>
+  <div class="arch">
+    <div class="arch-row">
+      <div class="arch-label">外部<br>系统</div>
+      <div class="arch-boxes">
+        <div class="arch-box ext"><b>存管银行</b><small>监管专户、子账户、解付 / 分账、子账户提现、回执与对账文件</small></div>
+        <div class="arch-box ext"><b>支付机构 / 收单通道</b><small>充值收单、原路退款、支付流水</small></div>
+        <div class="arch-box ext"><b>监管部门 / 监管平台</b><small>备案、报表报送、政策与风险通知</small></div>
+        <div class="arch-box ext"><b>电子签章 / CA</b><small>合同签署、身份核验、存证</small></div>
+        <div class="arch-box ext"><b>餐饮 SaaS / POS / ISV</b><small>门店收银、会员与订单接入</small></div>
+      </div>
+    </div>
+    <div class="arch-row">
+      <div class="arch-label">渠道<br>终端</div>
+      <div class="arch-boxes">
+        <div class="arch-box ch"><b>消费者端</b><small>小程序 / H5：购卡、核销确认、退卡、查询与披露</small></div>
+        <div class="arch-box ch"><b>门店收银</b><small>POS / SaaS：发起核销、小票、门店对账</small></div>
+        <div class="arch-box ch"><b>总部 / 商户后台</b><small>产品、门店、加盟商、分账、结算、提现与对账</small></div>
+        <div class="arch-box ch"><b>平台运营后台</b><small>客服、风控、工单、审批与监管报表</small></div>
+        <div class="arch-box ch"><b>开放接口</b><small>ISV / ERP / 供应链系统接入</small></div>
+      </div>
+    </div>
+    <div class="arch-row">
+      <div class="arch-label">接入层</div>
+      <div class="arch-boxes">
+        <div class="arch-box ch"><b>API 网关</b><small>路由、鉴权、限流、签名、审计</small></div>
+        <div class="arch-box ch"><b>BFF / 渠道适配</b><small>按小程序、POS、后台聚合接口</small></div>
+        <div class="arch-box ch"><b>文件网关</b><small>对账文件、报送文件、批量导入导出</small></div>
+      </div>
+    </div>
+    <div class="arch-row">
+      <div class="arch-label">业务<br>应用</div>
+      <div class="arch-group">
+        <div class="arch-scenario">
+          <div class="scenario-title">商户与产品</div>
+          <div class="arch-boxes">
+            <div class="arch-box biz"><b>商户与门店中心</b><small>入驻、KYB、加盟关系、门店、提现收款账户与权限</small></div>
+            <div class="arch-box biz"><b>产品与合同中心</b><small>储值产品、版本、促销、电子合同与披露</small></div>
+          </div>
+        </div>
+        <div class="arch-scenario">
+          <div class="scenario-title">会员与交易</div>
+          <div class="arch-boxes">
+            <div class="arch-box biz"><b>会员与卡账中心</b><small>会员映射、卡账户、本金 / 赠额、流水</small></div>
+            <div class="arch-box biz"><b>充值 / 售卡</b><small>充值单、收单、在途与入账处理</small></div>
+            <div class="arch-box biz"><b>消费核销</b><small>支付码、试算、消费者确认、核销与履约</small></div>
+            <div class="arch-box biz"><b>退款中心</b><small>退卡、退款、原路退回、争议与追偿</small></div>
+          </div>
+        </div>
+        <div class="arch-scenario">
+          <div class="scenario-title">资金与结算</div>
+          <div class="arch-boxes">
+            <div class="arch-box biz"><b>结算分账</b><small>解付单、加盟分账、结算单</small></div>
+            <div class="arch-box biz"><b>商户提现</b><small>可提余额、提现单、绑卡、限额、手续费</small></div>
+            <div class="arch-box biz"><b>对账中心</b><small>七组勾兑、差异识别、补偿与工单</small></div>
+            <div class="arch-box biz"><b>财务税务与报表</b><small>账务、发票、结算、经营与监管报表</small></div>
+          </div>
+        </div>
+        <div class="arch-scenario">
+          <div class="scenario-title">合规与运营</div>
+          <div class="arch-boxes">
+            <div class="arch-box biz"><b>合规中心</b><small>备案、报送、披露、检查与留档</small></div>
+            <div class="arch-box biz"><b>风控中心</b><small>规则、名单、限额、异常交易与预警</small></div>
+            <div class="arch-box biz"><b>运营与工单</b><small>客服、审批流、异常事件与人工复核</small></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="arch-row">
+      <div class="arch-label">资金<br>集成</div>
+      <div class="arch-boxes">
+        <div class="arch-box fund"><b>指令中心</b><small>解付 / 分账 / 退款 / 提现编排、幂等、状态与重试</small></div>
+        <div class="arch-box fund"><b>存管银行适配层</b><small>BankGateway：接口、字段、状态码、文件格式统一</small></div>
+        <div class="arch-box fund"><b>支付通道适配层</b><small>支付、退款、渠道账单统一</small></div>
+        <div class="arch-box fund"><b>回执与通知处理</b><small>同步 / 异步回执、去重、轮询与补偿</small></div>
+        <div class="arch-box fund"><b>银企直连 / 证书 / 专线</b><small>证书密钥、签名验签、白名单、加密传输</small></div>
+      </div>
+    </div>
+    <div class="arch-row">
+      <div class="arch-label">数据<br>账务</div>
+      <div class="arch-boxes">
+        <div class="arch-box data"><b>统一账务 / 会计引擎</b><small>业务事件驱动记账、科目映射、凭证</small></div>
+        <div class="arch-box data"><b>业务台账</b><small>订单、流水、指令、提现单、卡账、对账档案</small></div>
+        <div class="arch-box data"><b>影子账户（可选）</b><small>银行子账户镜像：事件流水、分录、余额快照与对账</small></div>
+        <div class="arch-box data"><b>数据仓库 / 监管集市</b><small>报表、指标、监管报送口径</small></div>
+        <div class="arch-box data"><b>档案与存证</b><small>合同、确认记录、回执、审计日志</small></div>
+      </div>
+    </div>
+    <div class="arch-row">
+      <div class="arch-label">基础<br>底座</div>
+      <div class="arch-boxes">
+        <div class="arch-box base"><b>配置 / 规则引擎</b><small>存管参数、限额、费率、分账与提现规则、风控规则</small></div>
+        <div class="arch-box base"><b>工作流与审批</b><small>商户、产品、解付、提现、调账、退款审批</small></div>
+        <div class="arch-box base"><b>消息与任务调度</b><small>异步通知、批量、重试、补偿</small></div>
+        <div class="arch-box base"><b>权限与审计</b><small>多租户、RBAC、数据权限、操作留痕</small></div>
+        <div class="arch-box base"><b>监控与运维</b><small>链路追踪、告警、日志、灾备、密钥管理</small></div>
+      </div>
+    </div>
+  </div>
+  <div class="callout"><b>读图要点：</b>业务应用只调用平台内部的指令中心与适配层，不直接连接银行数据库或文件服务器；所有资金类指令在下发前后都记录业务单号、幂等键、请求报文和回执。外部系统按“渠道接入—业务处理—资金指令—银行执行—回执对账”与平台协作，任何一个外部系统或接口异常，都应在平台内形成可追踪、可补偿的状态，而不是丢失订单或直接修改资金结果。提现与解付使用独立指令类型、额度口径和审批规则；提现不得从消费者预付款监管专户直接出款。</div>
+  <div class="callout warn"><b>可选方案：影子账户（虚拟账）。</b>影子账户是平台侧对商户银行子账户的镜像，记录事件流水、分录、余额快照、在途 / 冻结，用于商户端实时展示、提现预检、多维核算和自动对账。优点是减少对银行实时查询的依赖，支持按门店 / 加盟商拆分，提前预占防超提，差异可追；缺点是两套账的一致性和异步回执处理成本高，建设与运维复杂，银行能力不足时只能近似，存在被误用为第二本资金账和合规风险。衡量标准：银行是否支持实时余额和逐笔明细、是否异步回执，业务是否多门店 / 加盟分账 / 多银行 / 高频并发，是否需要商户端展示和强审计；满足多门店、实时展示、异步回执、高频并发中任意两项时，至少考虑轻量影子账；满足多银行、强审计、复式重放、复杂费用且量大中任意两项时，再考虑完整复式影子账；否则不建影子账户，仅保留指令与回执流水。无论采用与否，银行账都是唯一事实源，影子账户不得用于直接出款。</div>
+
+  <h3 id="s4-3">4.3 应用模块清单</h3>
+  <p>下表按模块列出核心职责与边界；模块与 4.2 四个业务场景的对应关系见分层架构，同一模块可跨场景复用。<span class="core-star">★</span> 表示核心交易业务；<span class="tag r">P0</span> 表示试点阶段必须实现；<span class="tag">P1</span> 表示复制推广阶段；<span class="tag a">可选</span> 表示按需启用、非 P0。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:17%">模块</th><th style="width:11%">优先级</th><th style="width:30%">核心职责</th><th>关键能力与边界</th></tr></thead>
+      <tbody>
+        <tr><td><span class="core-star">★</span> 商户与门店中心</td><td><span class="tag r">P0</span></td><td>管理商户 / 发卡主体、门店、加盟商、品牌授权、结算 / 提现收款账户、操作员与权限</td><td>KYB 资料、主体关系树、门店状态、加盟授权、提现收款账户绑定 / 变更与户名校验、审批与变更记录；不负责资金划拨</td></tr>
+        <tr><td><span class="core-star">★</span> 产品与合同中心</td><td><span class="tag r">P0</span></td><td>维护储值产品、面值 / 赠额、折扣、有效期、适用门店、限购与退卡规则</td><td>版本与生效时间、产品快照、合同模板、电子签章、信息披露；已售订单规则不可追溯修改</td></tr>
+        <tr><td><span class="core-star">★</span> 会员与卡账中心</td><td><span class="tag r">P0</span></td><td>管理会员映射、卡账户、本金 / 赠额分账户、余额、批次、冻结与注销</td><td>卡账流水、权益扣减顺序、卡状态机、幂等记账、批处理；不是资金账户，不垫付资金</td></tr>
+        <tr><td><span class="core-star">★</span> 充值 / 售卡</td><td><span class="tag r">P0</span></td><td>充值订单、收单支付、支付回调、待入账、卡账开卡与凭证</td><td>校验限购 / 限额、记录支付与银行入账映射、处理在途与异常；在银行入账确认前不静默转为可用余额</td></tr>
+        <tr><td><span class="core-star">★</span> 消费核销</td><td><span class="tag r">P0</span></td><td>门店发起、消费者确认、金额试算、组合支付、核销单与履约单</td><td>校验门店 / 加盟授权、锁定价格、记录确认凭证、处理撤销 / 争议；核销确认是解付前提</td></tr>
+        <tr><td><span class="core-star">★</span> 退款中心</td><td><span class="tag r">P0</span></td><td>退卡 / 退款申请、可退金额计算、审核、原路退款、卡账变更、已解付追偿</td><td>合同与法规规则校验、幂等、部分退、失败挂账、争议与证据留存；不能利用平台资金默认垫付</td></tr>
+        <tr><td><span class="core-star">★</span> 结算分账</td><td><span class="tag r">P0</span><br><span class="small">加盟分账 P1</span></td><td>解付明细、解付指令、加盟分账、结算单、扣回与争议处理</td><td>可用解付额 / 留存校验、多收款方分账、幂等与重试、对账驱动结算；银行执行后方确认完成</td></tr>
+        <tr><td><span class="core-star">★</span> 商户提现</td><td><span class="tag r">P0</span></td><td>受理商户主动发起的银行子账户余额提现；管理可提余额、提现单、收款账户、手续费与退票处理</td><td>可提余额计算、绑卡与户名一致性校验、限额 / 频次、审核、提现指令、回执 / 退票、对账归档；不得动用监管专户消费者预付款</td></tr>
+        <tr><td><span class="core-star">★</span> 对账中心</td><td><span class="tag r">P0</span></td><td>获取支付 / 银行 / 平台 / 账务数据，完成七组勾兑、差异分类与补偿</td><td>实时回执 + 日终文件 + 月度结算、匹配规则、自动补偿、差错工单、调账审批、报告</td></tr>
+        <tr><td>影子账户（可选）</td><td><span class="tag a">可选</span><br><span class="small">非 P0</span></td><td>为商户银行子账户建立平台侧镜像账，记录事件流水、分录、余额快照、在途 / 冻结与差异</td><td>支撑商户端展示、提现预检、多维核算和对账；银行账是唯一事实源，流水只追加、错账冲正、每日对账；不负责资金划拨，不得形成资金池，不得凭影子余额直接出款</td></tr>
+        <tr><td>合规中心</td><td><span class="tag r">P0</span></td><td>备案、监管报送、信息披露、投诉与检查资料管理</td><td>报送口径、模板、校验、回执与重报、档案留存；发卡主体责任不因系统而转移</td></tr>
+        <tr><td>风控中心</td><td><span class="tag">P1</span></td><td>商户准入、充值 / 核销 / 退款 / 提现异常监测、名单、限额、冻结 / 止付建议</td><td>规则与模型、事件评分、人工复核、预警通知；处置需审批和留痕</td></tr>
+        <tr><td>运营与工单</td><td><span class="tag r">P0</span><br><span class="small">完整 SLA P1</span></td><td>客服、异常事件、人工复核、审批、工单流转与 SLA</td><td>接入监控与对账差异、操作审计、知识库；高风险操作双人复核</td></tr>
+        <tr><td>财务税务与报表</td><td><span class="tag">P1</span></td><td>会计凭证、预收 / 收入、发票、结算、经营与监管报表</td><td>按业务事件记账、科目与税率配置、跨店收入拆解、报表口径一致；不直接操作银行账户</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="s4-4">4.4 银行存管集成架构</h3>
+  <div class="flow">
+    <div class="step"><span class="n">1</span><b>业务事件</b><small>充值 / 核销 / 退款 / 分账 / 解付 / 提现</small></div>
+    <div class="ar">→</div>
+    <div class="step"><span class="n">2</span><b>指令中心</b><small>校验、组装、幂等键、状态机、编排</small></div>
+    <div class="ar">→</div>
+    <div class="step"><span class="n">3</span><b>BankGateway</b><small>接口映射、字段 / 状态码转换、签名</small></div>
+    <div class="ar">→</div>
+    <div class="step"><span class="n">4</span><b>银行前置 / 网关</b><small>专线 / VPN、证书、白名单</small></div>
+    <div class="ar">→</div>
+    <div class="step"><span class="n">5</span><b>银行存管系统</b><small>账户核验、资金划拨、分账、提现、处理</small></div>
+    <div class="ar">→</div>
+    <div class="step"><span class="n">6</span><b>回执 / 对账文件</b><small>同步 / 异步通知、查询、日终文件</small></div>
+    <div class="ar">→</div>
+    <div class="step"><span class="n">7</span><b>回执处理与对账</b><small>去重、状态更新、差异工单</small></div>
+  </div>
+  <ul class="steps" style="counter-reset:step">
+    <li><b>指令中心：</b>将业务请求转换为银行可接收的统一指令，完成前置校验、金额汇总 / 拆分、幂等键生成、状态机推进、超时查询与重试；不同业务类型采用不同编排模板，避免耦合；提现与解付使用独立编排模板和额度口径。</li>
+    <li><b>存管银行适配层（BankGateway）：</b>对每家银行提供统一接口和数据模型，处理字段映射、状态码映射、文件格式解析、签名验签、证书密钥、报文加密、限流熔断；新增银行只增加适配插件，不改上层业务。</li>
+    <li><b>回执与通知处理：</b>区分“银行已受理”和“资金已处理完成”；同步回执、异步通知、主动查询、日终文件多源汇聚，按幂等键去重，乱序回执按最终状态规则合并。</li>
+    <li><b>对账中心：</b>解析银行对账单 / 明细文件，与平台指令、卡账、账务数据匹配；日终未对平项自动进入差错队列，禁止人工直接改原始流水。</li>
+    <li><b>安全与运维：</b>专线或 VPN、双向证书、IP 白名单、敏感字段加密和脱敏、接口调用审计；配置超时、重试退避、熔断、降级与告警；银行接口不可用时指令排队或转人工，不丢单。</li>
+  </ul>
+  <div class="callout warn"><b>识别边界：</b>银行受理 ≠ 银行处理成功；银行处理成功 ≠ 平台已完成对账；“请求已发送”不能在报表中当作“资金已到账”。异步银行、部分成功、退票 / 退回、手续费扣收等均需以银行回执和对账文件回写平台状态。商户提现与解付共用指令中心与适配层，但必须使用独立指令类型、独立可提余额校验和独立对账口径；不得把提现当作解付处理，也不得从消费者预付款监管专户直接提现。</div>
+
+  <h3 id="s4-5">4.5 银行接口清单</h3>
+  <p>以下为平台需与存管银行确认的统一能力清单，具体名称、字段和时效以银行接口文档为准，平台侧统一抽象为标准接口。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:17%">统一接口</th><th style="width:10%">方向</th><th style="width:28%">触发 / 用途</th><th>关键字段与注意点</th></tr></thead>
+      <tbody>
+        <tr><td>商户 / 子账户开户与绑定</td><td>平台 → 银行</td><td>商户入驻、签约后开立或绑定监管账户、子账户、结算户、提现收款账户</td><td>商户号、主体证件、结算 / 提现收款账户、账户层级、门店 / 加盟商归属；先确认开户主体与发卡主体一致</td></tr>
+        <tr><td>账户余额与明细查询</td><td>平台 → 银行</td><td>实时查监管户 / 子账户余额、可用余额、可提余额、明细；对账与异常排查</td><td>账户号、币种、查询时点、可用 / 冻结 / 可提金额；以银行返回口径为准</td></tr>
+        <tr><td>充值 / 入账确认</td><td>银行 → 平台 / 文件</td><td>监管专户入账通知、回单或对账文件</td><td>商户号、支付流水、入账金额、时间；用于驱动卡账从在途转为可用</td></tr>
+        <tr><td>解付指令提交</td><td>平台 → 银行</td><td>核销确认后逐笔或批量解付至门店 / 加盟商 / 总部</td><td>解付单号、幂等键、核销明细、收款账户、金额；提交前校验留存和可用额度</td></tr>
+        <tr><td>解付结果查询 / 通知</td><td>银行 → 平台</td><td>同步受理、异步处理、失败退票、状态查询</td><td>银行流水号、受理号、处理结果、失败原因；支持部分成功逐笔记账</td></tr>
+        <tr><td>商户提现申请</td><td>平台 → 银行</td><td>商户主动从银行子账户余额提现至绑定银行卡 / 对公户</td><td>提现单号、商户号、银行子账户号、提现金额、收款账户、户名、幂等键、手续费；提交前校验可提余额、限额、绑卡与户名一致</td></tr>
+        <tr><td>提现结果查询 / 通知</td><td>银行 → 平台</td><td>提现受理、处理中、成功、失败退票、主动查询</td><td>银行流水号、受理号、处理结果、失败原因、退票信息、手续费；支持重试与对账</td></tr>
+        <tr><td>分账指令</td><td>平台 → 银行</td><td>按加盟 / 品牌规则分账给多个收款方</td><td>分账对象、比例 / 金额、规则版本、核销关联；确认银行是否支持多收款方及子账户</td></tr>
+        <tr><td>退款指令</td><td>平台 → 银行 / 通道</td><td>退卡、退款、原路退回</td><td>原订单、原支付流水、实付本金、赠额、退款原因；验证原路路径与已解付情形</td></tr>
+        <tr><td>冻结 / 止付 / 解冻</td><td>平台 → 银行</td><td>风险处置、争议、商户异常、欠款追偿</td><td>账户 / 子账户、金额、原因、期限、审批凭证；平台侧只能申请，由银行执行</td></tr>
+        <tr><td>对账文件下载</td><td>银行 → 平台</td><td>按日 / 月获取账户明细、解付、分账、提现、手续费对账文件</td><td>文件格式、字段、编码、签名、生成时间、重取机制；解析后与业务台账勾兑</td></tr>
+        <tr><td>协议 / 费率 / 参数查询</td><td>平台 → 银行</td><td>查询存管比例、费率、限额、提现参数、协议有效期，或线下维护后核对</td><td>版本与生效日期；银行不支持实时查询时由平台配置并定期确认</td></tr>
+        <tr><td>电子回单 / 凭证</td><td>银行 → 平台</td><td>回单、电子凭证下载与归档</td><td>回单号、关联流水、时间、下载权限；保持原始文件防篡改</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn"><b>提现接口前提：</b>商户提现是独立于解付的银行能力。若合作银行不支持“商户银行子账户提现”接口，只能通过商户结算户 / 网银自主提现，平台应将提现标记为“商户自助提现”或“线下提现”，只做申请登记、回单归档和对账，不得伪造银行回执或从监管专户直接出款。</div>
+
+  <h3 id="s4-6">4.6 核心数据实体</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:18%">实体</th><th style="width:38%">关键字段</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>商户 / 门店 / 加盟商</td><td>商户号、主体信息、门店号、加盟商号、品牌授权、结算 / 提现收款账户、状态</td><td>建立“总部—加盟商—门店—发卡主体”关系树，支撑权限、分账、提现收款与披露</td></tr>
+        <tr><td>存管协议与监管账户</td><td>协议版本、签约主体、监管专户 / 子账户、开户行、存管比例、解付模式、异议期、费率、提现规则</td><td>记录银行账户层级、提现规则与协议约束；变更须版本化并明确生效时点</td></tr>
+        <tr><td>储值产品版本</td><td>产品号、版本、面值、本金 / 赠额、折扣、有效期、适用门店、限购、退卡规则</td><td>发布前审批，销售时生成快照，不追溯修改已售订单</td></tr>
+        <tr><td>会员与卡账户</td><td>会员号、卡号、商户号、本金余额、赠额余额、批次、状态、有效期</td><td>会员映射按手机号 / 渠道账号 / 卡号；卡账户是权益余额，不是银行资金账户</td></tr>
+        <tr><td>卡账流水</td><td>流水号、卡号、业务类型、本金 / 赠额变动、关联单号、时间、幂等键</td><td>记录开卡、扣减、退款、冻结、注销等；只由业务事件生成，不可直接改数</td></tr>
+        <tr><td>充值单</td><td>充值单号、订单号、商户、门店、产品版本、实付、赠额、支付流水、银行入账流水、状态</td><td>连接收单支付与银行入账；用于在途管理、对账与凭证</td></tr>
+        <tr><td>消费核销单 / 履约单</td><td>核销单号、核销门店、实际消费金额、储值支付、本金 / 赠额、确认方式与凭证、状态</td><td>确认函数与解付依据；跨店核销决定收入确认与分账归属</td></tr>
+        <tr><td>解付单 / 分账明细</td><td>解付单号、核销关联、收款方、金额、银行流水、状态、失败原因</td><td>平台指令记录；逐笔或批量汇总，支持部分成功</td></tr>
+        <tr><td>提现单</td><td>提现单号、商户号、银行子账户号、提现金额、可提余额快照、收款卡 / 对公户、手续费、银行流水、状态、失败原因、幂等键</td><td>商户主动提现的指令与回执记录；与银行子账户、收款账户、对账批次关联，支持失败退票、重试与归档</td></tr>
+        <tr><td>退款单</td><td>退款单号、原订单、卡号、可退本金、已退 / 已消费、通道 / 银行流水、状态</td><td>记录审核、原路退款、失败挂账及已解付追偿</td></tr>
+        <tr><td>对账批次与差异</td><td>批次号、对账类型、文件、匹配键、差异类型、金额、处理状态、调账单</td><td>保存原始文件与匹配结果，驱动状态更新和差错闭环</td></tr>
+        <tr><td>电子合同 / 凭证</td><td>合同号、版本、签署主体、签署时间、存证编号、产品快照、订单号</td><td>证明消费者知情与合同条款；支持查询和监管检查</td></tr>
+        <tr><td>监管报送 / 风控事件 / 审计日志</td><td>报送批次、指标、回执、主体、操作人、审批链、风险等级、处置结果</td><td>形成合规档案与责任链，满足审计、检查和追溯要求</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="s4-7">4.7 关键状态机</h3>
+  <p>状态机应集中管理核心单据的生命周期，所有外部回执、人工操作和批处理都只能通过状态迁移接口更新，禁止跨状态直接改库。</p>
+  <div class="stateflow"><span class="st key">充值单</span><span class="st">待支付</span><span class="state">→</span><span class="st">支付中</span><span class="state">→</span><span class="st">支付成功待入账</span><span class="state">→</span><span class="st ok">已入账完成</span><span class="state">｜</span><span class="st warn">入账异常挂账</span><span class="st err">支付失败 / 关闭</span><span class="st warn">退款中 / 已退款</span></div>
+  <div class="stateflow"><span class="st key">消费核销单</span><span class="st">待确认</span><span class="state">→</span><span class="st">已确认</span><span class="state">→</span><span class="st">待解付</span><span class="state">→</span><span class="st">解付中</span><span class="state">→</span><span class="st ok">已解付</span><span class="state">｜</span><span class="st err">已撤销</span><span class="st warn">争议中</span><span class="st warn">已退款</span></div>
+  <div class="stateflow"><span class="st key">解付单</span><span class="st">待生成</span><span class="state">→</span><span class="st">待风控</span><span class="state">→</span><span class="st">待发送</span><span class="state">→</span><span class="st">已发送</span><span class="state">→</span><span class="st">银行处理中</span><span class="state">→</span><span class="st ok">成功 / 部分成功</span><span class="state">→</span><span class="st ok">已对账</span><span class="state">｜</span><span class="st warn">失败待重试</span><span class="st err">已关闭</span></div>
+  <div class="stateflow"><span class="st key">提现单</span><span class="st">待审核</span><span class="state">→</span><span class="st">待发送</span><span class="state">→</span><span class="st">银行处理中</span><span class="state">→</span><span class="st ok">成功</span><span class="state">→</span><span class="st ok">已对账</span><span class="state">｜</span><span class="st warn">失败待重试</span><span class="st err">退票 / 已关闭</span></div>
+  <div class="stateflow"><span class="st key">退款单</span><span class="st">待审核</span><span class="state">→</span><span class="st">待执行</span><span class="state">→</span><span class="st">退款处理中</span><span class="state">→</span><span class="st ok">成功 / 部分成功</span><span class="state">→</span><span class="st ok">已关闭</span><span class="state">｜</span><span class="st err">审核驳回</span><span class="st warn">失败挂账 / 已解付追偿</span></div>
+  <div class="stateflow"><span class="st key">卡账户</span><span class="st">待激活</span><span class="state">→</span><span class="st">正常</span><span class="state">⇄</span><span class="st warn">冻结 / 止付</span><span class="state">→</span><span class="st err">注销</span><span class="state">｜</span><span class="st warn">挂失 / 补卡</span><span class="st warn">到期 / 退款处理</span></div>
+  <div class="stateflow"><span class="st key">分账明细</span><span class="st">待分账</span><span class="state">→</span><span class="st">处理中</span><span class="state">→</span><span class="st ok">成功 / 部分成功</span><span class="state">→</span><span class="st ok">已对账</span><span class="state">｜</span><span class="st warn">失败待处理</span><span class="st warn">已冲正</span></div>
+  <div class="stateflow"><span class="st key">对账批次</span><span class="st">待获取</span><span class="state">→</span><span class="st">对账中</span><span class="state">→</span><span class="st ok">已平账</span><span class="state">｜</span><span class="st warn">有差异</span><span class="state">→</span><span class="st">差异处理中</span><span class="state">→</span><span class="st ok">已关闭</span></div>
+  <div class="callout"><b>状态迁移规则：</b>银行回执和对账结果可推进资金类状态，人工仅能通过审批发起冻结、挂起、退款、调账等受限操作；失败重试保留原业务单号并复用幂等键；任何“成功”状态都需有对应回执或对账证据。提现单与解付单状态独立管理，不得互相复用或互相覆盖。</div>
+
+  <h3 id="s4-8">4.8 一致性与技术要点</h3>
+  <div class="kv">
+    <div class="item"><b>本地消息表 / Outbox</b><span>业务事务与待发送事件同库提交，异步投递到消息队列；避免“业务成功但指令未发出”或重复发送。</span></div>
+    <div class="item"><b>幂等与防重</b><span>为充值、解付、分账、提现、退款建立全局唯一幂等键和唯一索引；同一键的重试返回原结果，不重复扣款、不重复提现或重复退款。</span></div>
+    <div class="item"><b>重试、退避与死信</b><span>按错误类型区分可重试与不可重试；指数退避、最大次数、死信队列和人工处理；处理中结果先查询再决定是否重试。</span></div>
+    <div class="item"><b>状态机和事件驱动</b><span>单据状态只能通过状态机迁移；业务事件驱动卡账、指令、对账、通知、报表，重要迁移记录事件流水。</span></div>
+    <div class="item"><b>规则配置</b><span>存管比例、基数、限额、解付模式、异议期、退卡规则、分账比例、提现限额 / 手续费 / 绑卡规则、风控阈值配置化并版本化；发布走审批，生效有明确时点。</span></div>
+    <div class="item"><b>对账与补偿</b><span>实时查询与日终对账结合；自动匹配可确定的在途和状态差异，其余进入人工工单；调账、冻结、解冻等操作双人复核。</span></div>
+    <div class="item"><b>多租户与权限</b><span>商户、品牌、门店、加盟商数据隔离；RBAC 与字段级权限；关键操作审批与审计；第三方接口采用签名与白名单。</span></div>
+    <div class="item"><b>高可用与灾备</b><span>核心交易和指令服务多副本，消息与数据持久化，定期备份与恢复演练；银行通道故障时排队、查询或切换人工通道，保障不丢单。</span></div>
+    <div class="item"><b>安全合规</b><span>传输加密、敏感字段脱敏、密钥证书管理、最小权限、日志审计、漏洞管理；满足个人信息保护、数据安全与等保要求。</span></div>
+    <div class="item"><b>可观测性</b><span>统一日志、指标和链路追踪，覆盖订单、提现、指令、银行接口、对账批次；对未入账、未解付、提现失败 / 退票、差异积压、接口失败设置告警。</span></div>
+  </div>
+
+</section>
+<section id="s5">
+  <h2 id="s5h"><span class="num">5</span>合规、风控与非功能要求</h2>
+  <p>合规不是上线前的一次性审查，而是产品、合同、资金、数据、报送和消费者服务的持续约束。本章给出业务系统需要承接的主要合规要求、风控规则和非功能指标，具体适用口径以最新法律法规、展业地规则和银行协议为准。</p>
+
+  <h3 id="s5-1">5.1 合规要求与系统落点</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:18%">合规维度</th><th style="width:34%">主要要求</th><th>系统承接方式</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>发行与备案</td>
+          <td>单用途预付卡发卡企业应按商务部《单用途商业预付卡管理办法（试行）》及地方规则办理备案；部分地方设有备案门槛。发卡主体应真实，发行与服务应遵守限额、实名和合同要求。</td>
+          <td>商户准入时识别发卡主体与备案信息；维护企业类型、发行规模、备案状态和有效期；产品上架前校验限额；保存备案材料、变更记录和公示内容。</td>
+        </tr>
+        <tr>
+          <td>合同与消费者权益</td>
+          <td>《消费者权益保护法实施条例》要求收取预付款的经营者与消费者订立书面合同，明确商品或服务内容、价款、预付款退还方式、违约责任等；停业或迁址应按规定提前公告并处理余额。最高人民法院预付式消费司法解释对七日无理由退款、格式条款、责任主体等作出规定。</td>
+          <td>电子合同模板与签署存证、售卡时生成条款快照；退卡 / 退款规则引擎、七日无理由规则可配置；停业 / 迁移公告与消费者通知；投诉入口、告知记录和证据归档。</td>
+        </tr>
+        <tr>
+          <td>资金存管与支付合规</td>
+          <td>商务部办法及地方规则对预收资金存管比例、专用存款账户、资金用途有要求；充值和结算须通过持牌支付机构或银行，不得无证从事支付业务，不得形成“二清”或资金池。</td>
+          <td>充值资金直接进入监管专户，资金不过平台；收单、结算、解付、分账使用持牌通道或银行接口；按比例与基数计算留存 / 可用解付额；留存与冻结参数化；银行回执与对账驱动入账、解付；商户提现仅从商户银行子账户可提余额出款，不动用消费者预付款，提现收款账户户名须与商户主体一致。</td>
+        </tr>
+        <tr>
+          <td>财税处理</td>
+          <td>预付卡售卡 / 充值、消费、跨店结算和退款应按增值税及会计相关规定处理；售卡阶段一般按预收处理、消费时确认收入，具体开票与纳税以最新政策为准；平台服务费与商品 / 服务价款应区分。</td>
+          <td>业务事件驱动账务：充值记合同负债 / 预收，核销确认收入，跨店按消费门店拆分；售卡与消费的发票类型、税率、开票主体配置；退款冲减；结算单和账单供财务复核。</td>
+        </tr>
+        <tr>
+          <td>地方规则差异</td>
+          <td>北京、上海、深圳等地在备案门槛、存管比例、预收余额上限、异议期、资金管理方式和监管平台对接方面可能存在差异，且会更新。</td>
+          <td>按展业地区配置规则和参数：存管比例、计算基数、预收余额上限、异议期、报送模板、监管接口；规则变更走审批和版本化；通过配置而非硬编码适配不同城市。</td>
+        </tr>
+        <tr>
+          <td>个人信息与数据安全</td>
+          <td>遵循《个人信息保护法》《数据安全法》《网络安全法》及等保要求；收集、使用消费者和商户信息应目的明确、最小必要，敏感信息加密、脱敏，访问受控并留痕。</td>
+          <td>数据分类分级、字段加密与脱敏、RBAC / 字段权限、操作审计、日志留存、接口鉴权与签名、密钥证书管理、隐私政策与授权记录。</td>
+        </tr>
+        <tr>
+          <td>电子证据与档案</td>
+          <td>电子合同、消费者确认、银行回执、对账与监管报送记录应真实、完整、可追溯；电子签名应符合《电子签名法》要求。</td>
+          <td>CA 签章、时间戳和存证编号；原始文件或报文防篡改保存；合同版本、确认凭证、指令、回执和调账审批形成关联档案，支持导出和核查。</td>
+        </tr>
+        <tr>
+          <td>风险与报告</td>
+          <td>落实商户与交易的真实性管理、异常交易和可疑交易监测、消费者投诉处理；重大风险、停业或资金异常按协议和监管要求报告。</td>
+          <td>风控规则与事件、冻结 / 止付申请、审批与处置记录、监管报送和事件报告接口；运营工单与 SLA 考核。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn"><b>责任边界：</b>银行存管不等于平台免责，也不是支付牌照；发卡与兑付的主体责任在商户 / 发卡企业，银行按协议管理监管账户并执行支付指令，平台承担系统服务、撮合、对账、风控与信息披露支持责任。上线前应由法务与合规对具体业务模式、展业地和银行协议做最终确认。</div>
+
+  <h3 id="s5-2">5.2 风控规则与处置</h3>
+  <p>风控规则应支持配置、灰度、版本和命中申诉，覆盖准入、充值、核销、退款、解付、分账、商户提现、账户变更与敏感操作。命中规则后的动作从提醒、人工复核到限额、冻结 / 止付、暂停业务、报告监管分级处置。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:14%">环节</th><th style="width:45%">典型规则</th><th>建议动作</th></tr></thead>
+      <tbody>
+        <tr><td>商户准入</td><td>主体与品牌授权不一致、加盟关系无法核验、黑名单、经营异常、涉及高风险行业</td><td>拒绝 / 补材料 / 人工审核；必要时限制产品上架</td></tr>
+        <tr><td>充值 / 售卡</td><td>单笔 / 单日 / 累计限额超限，短时间多账户向同一卡充值，大额异常，设备 / IP 聚集</td><td>拦截或转人工复核；限制支付方式；高风险时暂停充值</td></tr>
+        <tr><td>消费核销</td><td>短时间内频繁核销、异地核销、非营业时间核销、员工自刷、跨店超权限、整额大额</td><td>二次确认 / 人工复核；冻结核销；调查后恢复或商户暂停</td></tr>
+        <tr><td>退款 / 退卡</td><td>短时集中退款、退款比例异常、已解付后高频退款、原路退回失败、同一收款账户集中退款</td><td>人工审核、延长审核、限制退款；必要时冻结待解付；报告风险</td></tr>
+        <tr><td>解付 / 分账</td><td>存管留存不足、可用解付额不足、收款账户变更、合同 / 授权到期、低于最低留存、大额或非约定时间</td><td>拒绝或挂起指令；联系商户补足；人工审批后重试</td></tr>
+        <tr><td>商户提现</td><td>可提余额不足、收款账户 / 户名不一致、绑定变更、超限额 / 频次、异常时段或异地操作、提现后短时回流、退票后重复提交</td><td>拒绝或转人工复核；大额提现双人复核；必要时暂停提现、冻结子账户、要求补充材料</td></tr>
+        <tr><td>预收与经营</td><td>预收余额超当地上限、商户经营异常、门店关闭、投诉集中、资金流入异常</td><td>预警、限额、暂停发卡 / 售卡、冻结解付、报告和处置</td></tr>
+        <tr><td>账户与操作</td><td>冻结 / 止付 / 解冻、调账、费率修改、权限变更、批量导出、审批人越权</td><td>双人复核、审批流、最小权限、全程审计；高风险操作即时告警</td></tr>
+        <tr><td>投诉与舆情</td><td>投诉激增、群体投诉、监管问询、媒体关注</td><td>升级事件单、成立处理组、自查与整改、按规定报告</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout rule"><b>风控处置原则：</b>先保护资金安全，再处理商户经营与体验；冻结 / 止付不得影响消费者查询和依法退款；规则命中、人工复核、审批、解除和复盘全部留痕；避免仅凭模型自动永久限制消费者权益。</div>
+
+  <h3 id="s5-3">5.3 非功能要求与运营指标</h3>
+  <div class="kv">
+    <div class="item"><b>安全与合规</b><span>按等保 2.0 三级要求建设（最终等级以定级备案为准）；传输加密、敏感字段脱敏、密钥和证书全生命周期管理；最小权限与操作审计；定期漏洞扫描与渗透测试。</span></div>
+    <div class="item"><b>可用性</b><span>核心交易、卡账、指令服务建议可用性不低于 99.95%；银行接口故障时可查询 / 排队 / 降级，不丢单、不重复执行；按业务连续性要求制定 SLA。</span></div>
+    <div class="item"><b>性能</b><span>在线充值、核销、退款等按试点峰值压测；核销校验与确认在可接受时延内完成；对账、报送、分账等批处理任务须在日终窗口内完成，批处理与在线交易隔离。</span></div>
+    <div class="item"><b>容量与扩展</b><span>支持会员、卡账户、流水、对账文件和档案的持续增长；存储可扩容；消息队列、任务调度、文件处理和银行适配按多租户和峰值预留容量。</span></div>
+    <div class="item"><b>一致性与对账</b><span>资金类状态以银行回执和对账为依据；日终 T+1 完成对账，未平账项挂起并进入差错工单；差错处理有时限、有审批、有复盘。</span></div>
+    <div class="item"><b>留痕与可追溯</b><span>合同、确认记录、指令报文、银行回执、对账原始文件、调账审批、监管报送、登录与敏感操作日志不可篡改保存，保存期限满足法规和协议要求。</span></div>
+    <div class="item"><b>灾备与连续性</b><span>按业务影响分级设定 RTO / RPO；数据定期备份并做恢复演练；关键银行通道与支付通道设计应急切换、人工处理和对外公告模板。</span></div>
+    <div class="item"><b>运营指标</b><span>建议跟踪：入账及时率、核销成功率、解付成功率、提现成功率、对账及时率与差错率、退款处理时长、投诉响应时长、监管报送及时率、银行接口成功率、未结工单数。</span></div>
+    <div class="item"><b>可维护性</b><span>银行适配、规则配置、产品 / 合同模板与核心流程解耦；关键链路具备链路追踪与告警；发布、配置变更和账务调整可回滚或可补偿，并有变更审计。</span></div>
+  </div>
+</section>
+<section id="s6">
+  <h2 id="s6h"><span class="num">6</span>实施路线与对接确认</h2>
+  <p>银行托管模式涉及银行、支付机构、商户、加盟商和监管多方，建议按“先跑通资金闭环、再叠加运营能力、最后规模化复制”的顺序推进。每一阶段都应以可验证的业务闭环和可对平的账务为退出条件，而不是以功能上线数量作为完成标志。</p>
+
+  <h3 id="s6-1">6.1 分期落地建议</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:16%">阶段 / 周期</th><th style="width:22%">目标</th><th style="width:32%">关键交付</th><th>退出条件</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><b>准备与选型</b><br>第 0–2 月</td>
+          <td>确认业务范围、银行模式和监管口径，选定银行与支付通道</td>
+          <td>银行与通道选型、POC 联调范围、账户结构方案、接口清单、存管参数与费率、三方协议草案、项目计划与合规评审</td>
+          <td>关键能力得到银行书面确认；无法满足项有明确替代方案；预算、责任边界和合规口径确认</td>
+        </tr>
+        <tr>
+          <td><b>试点验证</b><br>第 2–6 月</td>
+          <td>在 1–2 个城市、少量标杆商户 / 门店跑通全链路</td>
+          <td>商户开户与签约、充值入监管专户、消费核销、逐笔或批量解付、商户提现、退款、对账、备案与首批报送、客服与应急流程</td>
+          <td>真实小额与试运行全链路通过；T+1 对账可平；提现、退票与对账异常可处理；监管报送获回执；关键异常有处置预案</td>
+        </tr>
+        <tr>
+          <td><b>复制推广</b><br>第 6–12 月</td>
+          <td>扩展到更多城市和门店，上线加盟分账与精细运营</td>
+          <td>加盟分账、多门店结算、多维度对账、风控规则、财税开票、工单与 SLA、渠道 / POS / ISV 接入、经营报表</td>
+          <td>分账与对账稳定；差错率、退款和客诉在目标内；新城市可在配置化后快速上线</td>
+        </tr>
+        <tr>
+          <td><b>规模化</b><br>第 12–24 月</td>
+          <td>多银行、多通道、多行业服务能力</td>
+          <td>第二家银行或备用通道适配、开放平台与白标输出、智能风控、增值服务（授信 / 保函 / 保险等，视资质与合作）、精细化运营与成本优化</td>
+          <td>多银行适配验证；核心指标和 SLA 达标；安全、灾备和合规审计通过；具备可复制交付能力</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><b>试点范围建议：</b>优先选择经营稳定、门店少、总部管控强、消费者结构简单的品牌；先跑“充值入监管户 + 消费核销 + 解付 + 商户提现 + 退款 + 对账”六件事，再叠加加盟分账、营销权益、跨店和更多支付方式。不要在没有对账能力前直接扩大规模。</div>
+
+  <h3 id="s6-2">6.2 与银行 / 支付机构确认清单</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:17%">类别</th><th>需要确认的问题</th><th style="width:27%">对业务的影响</th></tr></thead>
+      <tbody>
+        <tr><td>账户结构</td><td>是否支持监管专户 + 子账户 / 虚拟账户；开户主体、户名、门店和加盟商账户归属；账户层级、开户资料、变更与销户流程；是否支持多商户共用户或独立账户。</td><td>决定商户入驻、门店绑定、资金隔离和后续扩展方式</td></tr>
+        <tr><td>存管与解付</td><td>存管比例和计算基数（上期预收余额 / 其他）；留存口径和更新频率；解付采用逐笔、批量还是异议期模式；到账时效、单笔 / 单日限额、冻结 / 止付 / 解冻能力。</td><td>决定可用解付额、结算体验、商户资金周转和风控边界</td></tr>
+        <tr><td>商户提现</td><td>是否支持商户银行子账户主动提现；可提余额口径；绑定卡 / 对公户及户名校验；限额、频次、时间窗口；手续费承担；受理 / 回执 / 退票；是否支持平台代发起，还是只能商户在银行网银自助操作。</td><td>决定商户提现能否由平台闭环处理，还是仅登记、对账；影响商户资金周转和体验</td></tr>
+        <tr><td>分账能力</td><td>是否支持多收款方分账 / 子账户划转；可分配比例或金额；总部、加盟商、门店、区域代理是否都能作为收款方；退款、优惠、赠额和手续费如何参与分账。</td><td>决定加盟分账能否由银行直接完成，或需要过渡为总部二次结算</td></tr>
+        <tr><td>收单与退款</td><td>收单主体与结算周期；资金进入监管专户的路径；原路退款路径、时效、部分退款、跨日退款；已解付后退款如何追偿或扣回；退款失败挂账处理。</td><td>决定充值入账时点、退款体验和已解付资金的风险承担</td></tr>
+        <tr><td>接口与回执</td><td>同步 / 异步机制；查询接口；幂等键和重复请求处理；部分成功、失败码与原因；接口 SLA、限流、专线 / VPN、证书、IP 白名单、加密和报文规范。</td><td>决定指令状态机、重试策略、接口稳定性和集成工作量</td></tr>
+        <tr><td>对账与文件</td><td>对账文件格式、字段、频率、生成时间、签名 / 加密、丢失重取；账户明细、解付、分账、手续费、退款文件的完整性；差异人工介入和余额证明方式。</td><td>决定 T+1 对账、差错处理、监管报送和审计效率</td></tr>
+        <tr><td>费用与监管配合</td><td>存管费、通道费、平台服务费的收费路径、费率和调整机制；发票开具；监管报送、协查、反洗钱、可疑交易、消费者投诉配合；数据留存和业务连续性要求。</td><td>决定商业模式、成本结构、合规责任与应急协作</td></tr>
+        <tr><td>商务与合同</td><td>三方 / 多方协议主体、责任边界、SLA、赔偿、终止与数据 / 资金迁移、排他或最低交易量、银行系统升级和接口版本兼容策略。</td><td>决定合作稳定性和退出安排，避免单点依赖</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="s6-3">6.3 主要风险与应对</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:20%">风险</th><th style="width:34%">表现 / 原因</th><th>应对措施</th></tr></thead>
+      <tbody>
+        <tr><td>银行能力不满足</td><td>无法提供子账户、分账、异步回执或需要的查询 / 冻结能力</td><td>项目早期做 POC 和书面确认；准备替代方案（如过渡性总部结算或更换银行）；接口能力纳入商务谈判</td></tr>
+        <tr><td>地方监管口径差异</td><td>不同城市备案门槛、存管比例、上限、异议期和报送方式不同</td><td>按城市配置规则与参数；上线前做合规确认；持续跟踪政策变化，保留调整窗口</td></tr>
+        <tr><td>到账与卡账时点不一致</td><td>支付成功但银行尚未入账，或银行回执延迟；提前释放余额</td><td>设置“在途 / 待入账”状态；以银行入账或对账确认驱动可用余额；异常挂账并告警</td></tr>
+        <tr><td>退款路径与追偿</td><td>原路退回失败；已解付资金需要退款；赠额与本金争议</td><td>协议约定退款路径、追偿和扣回机制；设置争议预留 / 保证金；系统区分本金与赠额，保留证据</td></tr>
+        <tr><td>主体关系不清晰</td><td>发卡主体、收款主体、合同主体、门店 / 加盟商不一致</td><td>准入时识别并校验主体链；合同与收款主体一致；门店和加盟商授权配置化；变更走审批</td></tr>
+        <tr><td>费用错位与资金混同</td><td>从监管专户直接扣平台费或通道费；平台沉淀资金</td><td>平台服务费和通道费从商户自有结算户 / 服务费户收取；充值资金直达监管专户；禁止资金过平台</td></tr>
+        <tr><td>提现与解付混用</td><td>把商户子账户提现当作解付处理，或从监管专户直接向商户绑定卡提现；可提余额计算错误、重复提现</td><td>提现与解付分指令类型、分额度口径、分审批流；可提余额以银行余额和流水为准；提现单幂等与日终对账</td></tr>
+        <tr><td>单一银行 / 通道依赖</td><td>银行系统升级、接口变更或通道故障导致业务中断</td><td>核心接口多银行适配；备用通道与应急流程；版本兼容和上线窗口管理；定期演练</td></tr>
+        <tr><td>对账滞后与差异积压</td><td>文件延迟、格式错误、手工处理多、差异长期不关闭</td><td>文件到达监控、自动匹配、差异分级和时限；超时升级；对账结果纳入运营考核</td></tr>
+        <tr><td>数据与证据风险</td><td>合同、确认记录或回执丢失，个人信息保护不到位</td><td>原始文件归档和备份、存证和审计；权限最小化、加密脱敏、隐私合规评估；定期恢复演练</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<section id="s7">
+  <h2 id="s7h"><span class="num">7</span>通联渠道分析（中信银行托管为主）</h2>
+  <p class="lead">本章以中信银行托管为主线，对照通联“KA 客户版（银行托管模式）”项目 25 的中信接口、字段与限制条件，区分“当前 4.5 已有但需映射”“通联有而当前 4.5 未覆盖”“目录未提供”三种情况，并用 6 张时序图把中信接口放回 3.1–3.9 的核心流程。华通、民生银行能力只作为 7.4 的补充差异，首期不纳入同一建设批次；接口编号、支持银行、处理时效与限制条件以通联最新说明和银行书面确认为准。</p>
+  <div class="callout warn"><b>判定口径：</b>“支持”指项目 25 中有直接对应中信能力；“部分支持”指需要多个接口组合、依赖文件处理、存在字段或时效约束；“未提供”指项目 25 当前目录未列，不等于中信永久不具备，但平台不得在设计中假设其存在；“缺失”指通联有、当前 4.5 接口清单或流程尚未覆盖。所有“未提供”项都应在接口清单、时序图和实施计划中显式标记，禁止用平台伪接口假装银行已支持。</div>
+  <div class="callout"><b>接口文档与口径：</b><a href="https://prodoc.allinpay.com/project/25/" target="_blank" rel="noopener noreferrer">KA 客户版（银行托管模式）· 项目 25</a>。7.1、7.2 以中信字段与接口说明为主；标注“仅中信”的能力不适用于华通/民生；华通、民生及外部补充材料见 7.4。</div>
+
+  <h3 id="s7-1">7.1 接口能力清单对比（中信银行托管为主）</h3>
+  <h4 class="subhead">7.1.1 当前 4.5 统一接口对中信接口的覆盖</h4>
+  <div class="table-wrap">
+    <table class="compare-cover">
+      <thead><tr><th style="width:15%">当前 4.5 能力</th><th style="width:24%">中信对应接口 / 能力</th><th style="width:13%">结论</th><th>差异与说明</th></tr></thead>
+      <tbody>
+        <tr><td>商户 / 子账户开户与绑定</td><td>1020 企业会员实名开户<br>1022 会员资料补录<br>1027 查询会员信息<br>1028 / 1045 / 1036 新增绑卡 / 信息变更 / 解绑<br>1010 / 1011 个人会员实名及绑卡（按业务启用）</td><td><span class="tag a">部分支持</span></td><td><ul class="diff-points"><li>中信 1020 除企业实名外，还需透传银行用户角色、个人注册手机号、协议号等字段；平台须按要求补采并保存。</li><li>中信对子商户有合规签约要求，开户或信息变更时需上送协议号与签约标识；未完成可能影响提现，具体以银行最新规则为准。</li><li>项目 25 未列“平台商户入网 / 协议签约”，平台准入与合同签署需平台侧或线下完成。</li><li>消费者个人会员是否必须开立银行会员、是否使用 1010/1011，需按业务与中信 / 通联确认；会员状态、角色和 KYC 需平台自建并与银行状态映射。</li></ul></td></tr>
+        <tr><td>账户余额与明细查询</td><td>1060 银行子账户实时余额查询<br>1061 银行子账户账务明细查询<br>1026 平台资金查询<br>1062 银行账户收支明细查询<br>827 用户余额明细文件（中信日终）</td><td><span class="tag g">支持</span></td><td><ul class="diff-points"><li>1060/1061 为子账户实时余额 / 账务明细，1026 为平台侧资金 / 头寸，1062 为银行账户日终收支明细。</li><li>827 为中信用户余额明细文件，每日 8:00 后可下载，服务器保留约 10 天，应纳入日终对账。</li><li>4.5 合并为一行，适配层必须拆成“实时 / 日终、子账户 / 平台、余额 / 流水”并标注查询时点与口径。</li></ul></td></tr>
+        <tr><td>充值 / 入账确认</td><td>2080 划款入账通知<br>1065 支付渠道来款信息查询<br>4002 应用集合对账文件<br>如使用通联收单：2085 消费申请 / 3010 确认支付</td><td><span class="tag a">部分支持</span></td><td><ul class="diff-points"><li>2080 支持汇款入金通知（无订单），平台需与充值单、渠道来款匹配。</li><li>1065 用于支付渠道来款识别（需开通权限）；通联没有独立“充值申请”接口，需由“收单支付 + 来账通知 / 查询 + 对账”组合完成。</li><li>支付成功 ≠ 银行入账 ≠ 卡账可用，必须拆分状态；若收单不使用通联，2085/3010 不适用，但 2080/1065 仍需按中信接入。</li></ul></td></tr>
+        <tr><td>解付指令提交</td><td>4004 银行清分文件管理<br>中信 601 / 616<br>2081 银行子账户支付（适用边界待确认）</td><td><span class="tag a">部分支持</span></td><td><ul class="diff-points"><li>中信以清分文件为主，无单一实时解付 API；601/616 按中信规则上传，约 40 分钟处理。</li><li>2081 可用于子账户支付，并支持平台分成 C / 平台优惠 D；但多收款方加盟分账仍需文件编排，不能等同实时分账。</li><li>601/616 与解付、分账的映射关系需在联调前书面确认。</li></ul></td></tr>
+        <tr><td>解付结果查询 / 通知</td><td>4004 文件处理状态查询<br>中信 801 / 830 结果文件<br>4002 对账文件</td><td><span class="tag a">部分支持</span></td><td><ul class="diff-points"><li>项目 25 未列独立“解付异步通知”；平台应以 4004 状态轮询、结果文件下载和 4002 T+1 对账为准。</li><li>结果文件在 AA / 成功后下载；失败状态、重传和银行人工处理按返回状态处理。</li></ul></td></tr>
+        <tr><td>商户提现申请</td><td>2292 银行子账户提现申请（中信）</td><td><span class="tag g">支持</span></td><td><ul class="diff-points"><li>中信支持子账户提现至鉴权绑定账户；不支持平台抽佣。</li><li>手续费可由平台或用户承担，按银行配置；平台提现与商户提现分流程。</li><li>提现前校验可提余额、在途、限额、绑卡与签约状态。</li></ul></td></tr>
+        <tr><td>提现结果查询 / 通知</td><td>2292 异步通知<br>4002 对账文件</td><td><span class="tag a">部分支持<br>需确认</span></td><td><ul class="diff-points"><li>目录未列独立“提现结果查询”接口。</li><li>失败退票、重试、手续费与到账结果以 2292 通知和 4002 对账为准，需与通联 / 中信书面确认 2292 通知字段、重试规则和无通知时的补查方式。</li></ul></td></tr>
+        <tr><td>分账指令</td><td>4004 银行清分文件管理<br>2081 银行子账户支付</td><td><span class="tag a">部分支持</span></td><td><ul class="diff-points"><li>多收款方分账依赖清分文件拆分；2081 是子账户支付，不是实时多分账 API。</li><li>2081 支持平台分成 C / 平台优惠 D；总部、加盟商、门店、代理等作为收款方的规则需确认。</li><li>加盟分账应作为结算分账模块的文件编排，不假定一条实时指令。</li></ul></td></tr>
+        <tr><td>退款指令</td><td>2294 退款申请<br>2291 银行子账户支付退款<br>2295 订单关闭</td><td><span class="tag a">部分支持</span></td><td><ul class="diff-points"><li>2294 面向消费订单退款，2291 面向银行子账户支付退款，2295 用于关单，三者不能混用。</li><li>已清分 / 已解付后的追偿路径未明确，2291 是否覆盖该场景不能假设。</li><li>当前 4.5 只有通用“退款指令”，需拆成订单退款、子账户支付退款和关单。</li></ul></td></tr>
+        <tr><td>冻结 / 止付 / 解冻</td><td>项目 25 目录未列</td><td><span class="tag r">未提供</span></td><td><ul class="diff-points"><li>没有直接 API；需线下向中信申请或使用银行网银 / 其他产品。</li><li>平台侧只能登记请求、保存审批与银行回执，不得伪造冻结成功。</li><li>如业务必须实时冻结，需更换银行或增加产品能力。</li></ul></td></tr>
+        <tr><td>对账文件下载</td><td>4002 应用集合对账文件下载<br>4004 结果文件<br>4003 电子回单<br>827 用户余额明细文件</td><td><span class="tag g">支持</span></td><td><ul class="diff-points"><li>4002 为 T+1 成功订单对账文件，建议 9:30 后下载；4004 结果文件待 AA / 成功后下载；4003 回单用于凭证；827 为日终余额文件。</li><li>对账文件需验签、解析并保存原始文件；4002 不能替代 4004 结果文件。</li></ul></td></tr>
+        <tr><td>协议 / 费率 / 参数查询</td><td>项目 25 目录未列</td><td><span class="tag r">未提供</span></td><td><ul class="diff-points"><li>存管比例、费率、限额、提现参数、协议有效期等没有实时查询接口，需平台配置并与中信 / 通联线下确认。</li><li>应建立版本化参数表，记录生效日期与对账核对结果。</li></ul></td></tr>
+        <tr><td>电子回单 / 凭证</td><td>4003 电子回单下载</td><td><span class="tag g">支持</span></td><td><ul class="diff-points"><li>中信支持入金、提现、余额支付、平台分账等回单，具体可下载类型按项目 25 中信回单说明映射。</li><li>回单用于凭证归档，资金状态仍以回执、对账文件为准。</li></ul></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4 class="subhead">7.1.2 通联有、当前 4.5 未覆盖的中信能力</h4>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:19%">能力</th><th style="width:22%">通联接口</th><th style="width:8%">优先级</th><th>当前缺口</th></tr></thead>
+      <tbody>
+        <tr><td>银行清分文件管理（端到端）</td><td>4004：中信 601/616、结果文件 801/830</td><td><span class="tag r">P0</span></td><td>当前文档没有“清分文件作业”：601/616 上传、文件名 / 格式 / 日期规则、状态轮询、801/830 下载、失败重传、银行人工处理与差错工单均未展开。</td></tr>
+        <tr><td>平台资金 / 头寸查询</td><td>1026 平台资金查询</td><td><span class="tag r">P0</span></td><td>4.5 未单列平台侧头寸；可解付额、最低留存、在途解付、平台自有资金与流动性测算缺少银行实时口径。</td></tr>
+        <tr><td>支付渠道来款信息查询</td><td>1065 支付渠道来款信息查询</td><td><span class="tag r">P0</span></td><td>当前只有“充值 / 入账确认”的概念，没有渠道来款识别接口；配合 2080/4002 才能把支付流水、渠道清算资金和银行入账对应起来。</td></tr>
+        <tr><td>消费 / 退款 / 关单 / 订单查询</td><td>2085 消费申请<br>3010 确认支付<br>2294 退款申请<br>2295 订单关闭<br>3001 订单状态查询<br>3002 订单详情查询</td><td><span class="tag a">P1</span></td><td>当前文档只有业务流，没有收单订单编排、支付确认、关单、状态 / 详情查询接口；若使用通联收单，需补齐并与充值单、消费核销单、退款单关联；若使用其他通道，按对应通道接口替换。</td></tr>
+        <tr><td>不明来账处理</td><td>4040 不明来账列表查询<br>4041 不明来账单笔查询<br>4042 不明来账处理</td><td><span class="tag a">P1</span></td><td>仅中信银行托管；当前 3.9/4.5 未单列。来账无法匹配时需查询、处理、挂账与工单，不能长期挂在“待入账”。</td></tr>
+        <tr><td>平台收付款</td><td>2088 平台收付款</td><td><span class="tag a">P1</span></td><td>仅中信银行托管；平台自有资金收付款，可用于平台服务费等场景。需先确认与“资金不过平台、不混同商户预付款”的边界，再决定是否纳入。</td></tr>
+        <tr><td>条件 / 可选能力</td><td>2087 扫码预消费完成<br>2098 中信登记簿预付<br>4022 银行账户交易数据处理费扣收<br>4013 当面付 H5 / 4016 先享后付 / 4006 支付分 / 4037 白条利息 / 4023 吱口令</td><td><span class="tag">P2</span></td><td>不属于首期银行托管资金闭环；2098 仅中信，其余为收单 / 营销扩展。首期可不纳入，但需在接口清单中标注“未提供 / 不适用”，避免开发误以为已具备。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><b>对比结论：</b>当前 4.5 的 13 项能力中，4 项可归为“支持或基本支持”，7 项为“部分支持 / 需确认”，2 项为“未提供”（冻结 / 止付、协议 / 费率 / 参数查询；其中“对账 / 回单”与“提现”等已在表中按组合能力标注）。中信首期真正需要补课的不是再加几个查询接口，而是 <b>4004 清分文件作业、2080/1065 来账核对、4002/4004/4003/827 多源对账与凭证、2292 提现结果闭环、1020 开户与绑卡生命周期</b>这五段；它们决定资金闭环能否成立，应优先于营销与收单扩展。</div>
+
+  <h3 id="s7-2">7.2 缺失能力汇总（中信首期）</h3>
+  <p>按“先跑通资金闭环，再补运营与条件能力”排序。P0 是试点前必须确认、设计并实现的缺口；P1 是上线后需要补齐的运营 / 合规能力；P2 为条件或后续扩展。此处“缺失”既包括当前文档未覆盖的通联接口，也包括文档已有原则但缺少接口编排的能力。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:8%">优先级</th><th style="width:20%">缺口</th><th style="width:23%">中信接口 / 依据</th><th>影响与处理建议</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag r">P0</span></td><td>清分文件全流程</td><td>4004：中信 601/616 → 801/830</td><td>解付、加盟分账没有可执行的银行接口编排。需建清分作业、文件命名与校验、状态轮询、结果下载、失败重传、银行人工处理工单，并按中信文件类型与日期口径配置。</td></tr>
+        <tr><td><span class="tag r">P0</span></td><td>入账核对链</td><td>2080、1065、4002</td><td>充值 / 售卡支付成功但银行未入账时，卡账可能被提前释放。需建来账匹配、在途 / 待入账状态、渠道来款查询和 T+1 对账，明确“支付成功 ≠ 银行入账”。</td></tr>
+        <tr><td><span class="tag r">P0</span></td><td>提现结果闭环</td><td>2292 通知、4002</td><td>提现申请已有 2292，但目录未列独立结果查询；失败退票、重试、手续费与对账需设计。需与通联 / 中信确认通知字段和重试规则，并保持提现单独立状态机。</td></tr>
+        <tr><td><span class="tag r">P0</span></td><td>账户 / 资金查询拆分</td><td>1060、1061、1026、1062、827</td><td>4.5 的“账户余额与明细查询”过于聚合。适配层需拆分实时 / 日终、子账户 / 平台、余额 / 流水，支撑可提余额、可解付额和平台头寸测算。</td></tr>
+        <tr><td><span class="tag r">P0</span></td><td>开户 / 绑卡生命周期</td><td>1020、1022、1027、1028、1045、1036；如启用 1010/1011</td><td>当前文档有商户 KYB 与账户绑定原则，但没有通联会员开户、资料补录、查询、绑卡 / 变更 / 解绑的接口编排；需补会员 / 子账户 / 收款账户状态映射，并确认消费者个人会员是否纳入。中信还需上送协议号与签约标识。</td></tr>
+        <tr><td><span class="tag r">P0</span></td><td>多源对账与凭证</td><td>4002、4004（801/830）、4003、827</td><td>对账不能只看 4002：需同时接入 4004 结果文件、4003 回单和 827 日终余额文件，按充值、消费、退款、提现、子账户支付分别建批次，保存原始文件与差异工单。</td></tr>
+        <tr><td><span class="tag a">P1</span></td><td>收单订单编排</td><td>2085、3010、2294、2295、3001、3002</td><td>若使用通联收单，需补订单中心：消费申请、支付确认、退款、关单、状态 / 详情查询，并与充值单、核销单、退款单、分账单关联。</td></tr>
+        <tr><td><span class="tag a">P1</span></td><td>已清分 / 已解付退款追偿</td><td>2291、2294、银行确认</td><td>2294 消费退款与 2291 子账户支付退款不是同一路径；已清分 / 已解付后的追偿需先确认 2291 是否覆盖，否则只能走争议预留、扣回或线下追偿，不能假设原路退款一定能追回。</td></tr>
+        <tr><td><span class="tag a">P1</span></td><td>不明来账</td><td>4040、4041、4042（中信）</td><td>中信来账无法匹配时，需查询、处理、挂账和工单；当前文档 3.9 有差错原则但无接口。</td></tr>
+        <tr><td><span class="tag a">P1</span></td><td>平台收付款</td><td>2088（中信）</td><td>平台自有资金收付款需与商户预付款严格隔离；先确认业务必要性和合规边界，再决定是否接入，避免被误解为平台沉淀 / 挪用资金。</td></tr>
+        <tr><td><span class="tag a">P1</span></td><td>会员状态、角色与 KYC</td><td>1020/1022/1027 等产品规则</td><td>通联要求会员维护业务角色并处于有效状态，当前文档只有商户状态与操作员 RBAC；需补会员 / 子账户状态、角色、KYC 复核与银行状态同步。</td></tr>
+        <tr><td><span class="tag a">P1</span></td><td>协议 / 费率 / 限额参数</td><td>目录未提供</td><td>不能实时查询；需平台版本化配置并与银行定期核对，记录生效日期、限额和提现规则，防止配置漂移。</td></tr>
+        <tr><td><span class="tag">P2</span></td><td>扫码预消费、登记簿预付、手续费扣收、收单 / 营销扩展</td><td>2087、2098（中信登记簿预付）、4022、4013/4016/4006/4037/4023</td><td>非首期存管主链路；按业务场景、银行产品与合作范围评估，首期不纳入，但需在接口清单标记“不适用 / 未提供”；华通 1063 等差异见 7.4。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout danger"><b>不支持 / 未提供清单（首期硬约束）：</b>① 冻结 / 止付 / 解冻无 API；② 协议 / 费率 / 参数查询无 API；③ 核销 / 确认无 API（由平台闭环）；④ 解付无独立异步通知，以 4004 状态 / 结果文件 + 4002 对账为准；⑤ 提现目录未列独立结果查询接口，需通联 / 中信书面确认；⑥ 2292 不支持平台抽佣；⑦ 无单一实时解付 API；⑧ 已清分 / 已解付后的退款追偿路径未明确；⑨ 中信开户需上送协议号 / 签约标识，未完成可能影响提现；⑩ 2081 是否可用于加盟分账待确认。以上能力如被业务流程画成“银行实时完成”，必须改成“平台登记 / 文件轮询 / 人工处理 / 银行确认”的真实路径。</div>
+
+  <h3 id="s7-3">7.3 核心流程时序图（中信银行托管为主）</h3>
+  <p>以下 6 张时序图按当前文档 3.1–3.9 的核心流程绘制，参与者包括消费者 / 会员、商户 / 门店、平台、支付通道（仅充值场景）和通联 / 存管银行。图中接口编号以中信银行托管为主；华通、民生差异见 7.4，不在图中展开。红色虚线 / “未提供”表示通联当前目录未提供或需银行确认；这些标记是对接口能力的显式约束，不代表银行永久没有该能力。时序图不照搬龙安付文档的流程，仅参考其“参与者—生命线—接口标注—缺口标记”的展示方式。</p>
+  <p>3.2 产品上架与合同披露、3.10 监管报送与信息披露、3.11 异常与风险处置不属于单笔资金指令主链路，未单独绘制时序；其接口缺口、银行约束与处理原则分别在 7.1、7.2、7.4 中说明。</p>
+  <div class="seq-legend"><span><span class="sw"></span>实线：平台 / 银行已提供接口或平台内部动作</span><span><span class="sw dash"></span>虚线 / 红色：未提供、需确认或非银行实时能力</span><span><span class="tag g">支持</span></span><span><span class="tag a">部分支持 / 需确认</span></span><span><span class="tag r">未提供</span></span></div>
+  <div class="seq-fig">
+    <div class="seq-cap"><span class="fig-no">时序 01</span><span><b>商户入驻与银行会员 / 账户开通</b></span></div>
+    <div class="seq-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 954" role="img" aria-label="时序 01 商户入驻与银行会员 / 账户开通">
+    
+    <defs>
+      <marker id="seq-arrow-1-ok" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#0f7a52"/></marker><marker id="seq-arrow-1-partial" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker><marker id="seq-arrow-1-missing" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#b3261e"/></marker><marker id="seq-arrow-1-internal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#5e6f80"/></marker><marker id="seq-arrow-1-conditional" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker>
+    </defs><rect x="0" y="0" width="1140" height="954" fill="#ffffff"/><line x1="109" y1="90" x2="109" y2="936" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="570" y1="90" x2="570" y2="936" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="1031" y1="90" x2="1031" y2="936" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/>
+      <g>
+        <rect x="20" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0b63c5" stroke-width="1.4"/>
+        <rect x="20" y="24" width="178" height="4" rx="2" fill="#0b63c5"/>
+        <text x="109" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">商户 / 门店</text>
+        <text x="109" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">入驻主体</text>
+      </g>
+      <g>
+        <rect x="481" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0e7c8c" stroke-width="1.4"/>
+        <rect x="481" y="24" width="178" height="4" rx="2" fill="#0e7c8c"/>
+        <text x="570" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">平台</text>
+        <text x="570" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">准入 / 指令</text>
+      </g>
+      <g>
+        <rect x="942" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#a56200" stroke-width="1.4"/>
+        <rect x="942" y="24" width="178" height="4" rx="2" fill="#a56200"/>
+        <text x="1031" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">通联 / 存管银行</text>
+        <text x="1031" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">会员 / 子账户</text>
+      </g>
+        <g>
+          <rect x="20" y="134" width="1100" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="153" font-size="12.5" font-weight="700" fill="#31567f">阶段：入驻与开户</text>
+        </g><g>
+        <line x1="109" y1="184" x2="570" y2="184" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-1-internal)"/>
+        <text x="339.5" y="174" text-anchor="middle" font-size="14" fill="#17334f">提交入驻 / KYB / 门店与收款资料</text>
+        <text x="339.5" y="202" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="570" y1="262" x2="1031" y2="262" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-1-ok)"/>
+        <text x="800.5" y="252" text-anchor="middle" font-size="14" fill="#17334f">企业会员实名开户</text>
+        <text x="800.5" y="280" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 1020</text></g><g>
+        <line x1="570" y1="340" x2="1031" y2="340" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-1-ok)"/>
+        <text x="800.5" y="330" text-anchor="middle" font-size="14" fill="#17334f">会员资料补录 / 查询</text>
+        <text x="800.5" y="358" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 1022 / 1027</text></g><g>
+        <line x1="1031" y1="418" x2="570" y2="418" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-1-ok)"/>
+        <text x="800.5" y="408" text-anchor="middle" font-size="14" fill="#17334f">开户与会员状态结果</text>
+        <text x="800.5" y="436" text-anchor="middle" font-size="12.5" fill="#0f7a52">同步 / 查询</text></g><g>
+        <line x1="570" y1="496" x2="1031" y2="496" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-1-ok)"/>
+        <text x="800.5" y="486" text-anchor="middle" font-size="14" fill="#17334f">新增绑卡 / 信息变更 / 解绑</text>
+        <text x="800.5" y="514" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 1028 / 1045 / 1036</text></g><g>
+        <line x1="1031" y1="574" x2="570" y2="574" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-1-ok)"/>
+        <text x="800.5" y="564" text-anchor="middle" font-size="14" fill="#17334f">绑卡与变更结果</text>
+        <text x="800.5" y="592" text-anchor="middle" font-size="12.5" fill="#0f7a52">同步 / 查询</text></g>
+        <g>
+          <rect x="20" y="654" width="1100" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="673" font-size="12.5" font-weight="700" fill="#31567f">阶段：协议与范围确认</text>
+        </g><g>
+        <path d="M 570 696 L 618.81 696 L 618.81 718 L 570 718" fill="none" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#seq-arrow-1-missing)"/>
+        <text x="629.66" y="694" font-size="14" fill="#17334f">平台协议签署、费率 / 限额配置</text>
+        <text x="629.66" y="741" font-size="12.5" fill="#b3261e">协议 / 费率 / 参数查询未提供</text></g><g>
+        <path d="M 570 774 L 618.81 774 L 618.81 796 L 570 796" fill="none" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-1-internal)"/>
+        <text x="629.66" y="772" font-size="14" fill="#17334f">映射商户 - 子账户 - 门店关系</text>
+        <text x="629.66" y="819" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="570" y1="860" x2="109" y2="860" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-1-internal)"/>
+        <text x="339.5" y="850" text-anchor="middle" font-size="14" fill="#17334f">入驻完成 / 可售卡</text>
+        <text x="339.5" y="878" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g>
+  </svg></div>
+    <p class="seq-note">对应 3.1。通联接口（中信）：1020 企业会员实名开户、1022 会员资料补录、1027 查询会员信息、1028/1045/1036 绑卡新增/变更/解绑。中信 1020 需补充银行用户角色、个人注册手机号、协议号/签约标识等字段；个人会员 1010/1011 是否启用按业务确认；平台商户入网、协议签署不在项目 25 目录；协议/费率/参数查询未提供。</p>
+  </div>
+  <div class="seq-fig">
+    <div class="seq-cap"><span class="fig-no">时序 02</span><span><b>充值 / 售卡入账</b></span></div>
+    <div class="seq-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 1188" role="img" aria-label="时序 02 充值 / 售卡入账">
+    
+    <defs>
+      <marker id="seq-arrow-2-ok" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#0f7a52"/></marker><marker id="seq-arrow-2-partial" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker><marker id="seq-arrow-2-missing" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#b3261e"/></marker><marker id="seq-arrow-2-internal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#5e6f80"/></marker><marker id="seq-arrow-2-conditional" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker>
+    </defs><rect x="0" y="0" width="1300" height="1188" fill="#ffffff"/><line x1="109" y1="90" x2="109" y2="1170" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="379.5" y1="90" x2="379.5" y2="1170" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="650" y1="90" x2="650" y2="1170" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="920.5" y1="90" x2="920.5" y2="1170" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="1191" y1="90" x2="1191" y2="1170" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/>
+      <g>
+        <rect x="20" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0b63c5" stroke-width="1.4"/>
+        <rect x="20" y="24" width="178" height="4" rx="2" fill="#0b63c5"/>
+        <text x="109" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">消费者 / 会员</text>
+        <text x="109" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">购卡 / 充值</text>
+      </g>
+      <g>
+        <rect x="290.5" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0e7c8c" stroke-width="1.4"/>
+        <rect x="290.5" y="24" width="178" height="4" rx="2" fill="#0e7c8c"/>
+        <text x="379.5" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">商户 / 门店</text>
+        <text x="379.5" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">售卡主体</text>
+      </g>
+      <g>
+        <rect x="561" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#5a3fa3" stroke-width="1.4"/>
+        <rect x="561" y="24" width="178" height="4" rx="2" fill="#5a3fa3"/>
+        <text x="650" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">平台</text>
+        <text x="650" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">订单 / 卡账</text>
+      </g>
+      <g>
+        <rect x="831.5" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0f7a52" stroke-width="1.4"/>
+        <rect x="831.5" y="24" width="178" height="4" rx="2" fill="#0f7a52"/>
+        <text x="920.5" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">支付通道</text>
+        <text x="920.5" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">收单 / 结算</text>
+      </g>
+      <g>
+        <rect x="1102" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#a56200" stroke-width="1.4"/>
+        <rect x="1102" y="24" width="178" height="4" rx="2" fill="#a56200"/>
+        <text x="1191" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">通联 / 存管银行</text>
+        <text x="1191" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">监管专户</text>
+      </g>
+        <g>
+          <rect x="20" y="134" width="1260" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="153" font-size="12.5" font-weight="700" fill="#31567f">阶段：购卡与支付</text>
+        </g><g>
+        <line x1="109" y1="184" x2="379.5" y2="184" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-2-internal)"/>
+        <text x="244.25" y="174" text-anchor="middle" font-size="14" fill="#17334f">选卡 / 充值下单</text>
+        <text x="244.25" y="202" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="379.5" y1="262" x2="650" y2="262" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-2-internal)"/>
+        <text x="514.75" y="252" text-anchor="middle" font-size="14" fill="#17334f">创建充值单 / 售卡订单</text>
+        <text x="514.75" y="280" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="650" y1="340" x2="920.5" y2="340" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-2-partial)"/>
+        <text x="785.25" y="330" text-anchor="middle" font-size="14" fill="#17334f">发起收单支付</text>
+        <text x="785.25" y="358" text-anchor="middle" font-size="12.5" fill="#a56200">如通联收单：2085</text></g><g>
+        <line x1="920.5" y1="418" x2="109" y2="418" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-2-partial)"/>
+        <text x="514.75" y="408" text-anchor="middle" font-size="14" fill="#17334f">支付确认 / 短信验证</text>
+        <text x="514.75" y="436" text-anchor="middle" font-size="12.5" fill="#a56200">如通联收单：3010</text></g><g>
+        <line x1="109" y1="496" x2="920.5" y2="496" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-2-ok)"/>
+        <text x="514.75" y="486" text-anchor="middle" font-size="14" fill="#17334f">完成支付</text>
+        <text x="514.75" y="514" text-anchor="middle" font-size="12.5" fill="#0f7a52">支付通道</text></g><g>
+        <line x1="920.5" y1="574" x2="1191" y2="574" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-2-ok)"/>
+        <text x="1055.75" y="564" text-anchor="middle" font-size="14" fill="#17334f">支付资金结算至监管专户</text>
+        <text x="1055.75" y="592" text-anchor="middle" font-size="12.5" fill="#0f7a52">通道结算</text></g>
+        <g>
+          <rect x="20" y="654" width="1260" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="673" font-size="12.5" font-weight="700" fill="#31567f">阶段：入账核对</text>
+        </g><g>
+        <line x1="1191" y1="704" x2="650" y2="704" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-2-partial)"/>
+        <text x="920.5" y="694" text-anchor="middle" font-size="14" fill="#17334f">划款入账通知</text>
+        <text x="920.5" y="722" text-anchor="middle" font-size="12.5" fill="#a56200">通联 2080；4.5 未单列</text></g><g>
+        <line x1="650" y1="782" x2="1191" y2="782" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-2-partial)"/>
+        <text x="920.5" y="772" text-anchor="middle" font-size="14" fill="#17334f">查询支付渠道来款</text>
+        <text x="920.5" y="800" text-anchor="middle" font-size="12.5" fill="#a56200">通联 1065；4.5 未单列</text></g><g>
+        <line x1="1191" y1="860" x2="650" y2="860" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-2-partial)"/>
+        <text x="920.5" y="850" text-anchor="middle" font-size="14" fill="#17334f">渠道来款明细</text>
+        <text x="920.5" y="878" text-anchor="middle" font-size="12.5" fill="#a56200">1065 应答</text></g><g>
+        <line x1="650" y1="938" x2="1191" y2="938" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-2-ok)"/>
+        <text x="920.5" y="928" text-anchor="middle" font-size="14" fill="#17334f">下载对账文件</text>
+        <text x="920.5" y="956" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 4002</text></g><g>
+        <line x1="1191" y1="1016" x2="650" y2="1016" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-2-ok)"/>
+        <text x="920.5" y="1006" text-anchor="middle" font-size="14" fill="#17334f">T+1 对账文件</text>
+        <text x="920.5" y="1034" text-anchor="middle" font-size="12.5" fill="#0f7a52">4002 应答</text></g><g>
+        <path d="M 650 1086 L 699.52 1086 L 699.52 1108 L 650 1108" fill="none" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-2-partial)"/>
+        <text x="710.52" y="1084" font-size="14" fill="#17334f">匹配充值单，卡账由在途转可用</text>
+        <text x="710.52" y="1131" font-size="12.5" fill="#a56200">平台内部；2080 / 1065 / 4002 组合</text></g>
+  </svg></div>
+    <p class="seq-note">对应 3.3。通联接口：2085 消费申请 / 3010 确认支付（仅使用通联收单时）、2080 划款入账通知、1065 支付渠道来款信息查询、4002 对账。2080/1065 当前 4.5 未单列；通联没有独立“充值申请”接口，必须用“收单支付 + 来账通知/查询 + 对账”组合，支付成功、银行入账、卡账可用必须分状态。</p>
+  </div>
+  <div class="seq-fig">
+    <div class="seq-cap"><span class="fig-no">时序 03</span><span><b>消费核销、解付与加盟分账</b></span></div>
+    <div class="seq-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 1110" role="img" aria-label="时序 03 消费核销、解付与加盟分账">
+    
+    <defs>
+      <marker id="seq-arrow-3-ok" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#0f7a52"/></marker><marker id="seq-arrow-3-partial" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker><marker id="seq-arrow-3-missing" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#b3261e"/></marker><marker id="seq-arrow-3-internal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#5e6f80"/></marker><marker id="seq-arrow-3-conditional" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker>
+    </defs><rect x="0" y="0" width="1220" height="1110" fill="#ffffff"/><line x1="109" y1="90" x2="109" y2="1092" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="443" y1="90" x2="443" y2="1092" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="777" y1="90" x2="777" y2="1092" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="1111" y1="90" x2="1111" y2="1092" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/>
+      <g>
+        <rect x="20" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0b63c5" stroke-width="1.4"/>
+        <rect x="20" y="24" width="178" height="4" rx="2" fill="#0b63c5"/>
+        <text x="109" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">消费者 / 会员</text>
+        <text x="109" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">消费确认</text>
+      </g>
+      <g>
+        <rect x="354" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0e7c8c" stroke-width="1.4"/>
+        <rect x="354" y="24" width="178" height="4" rx="2" fill="#0e7c8c"/>
+        <text x="443" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">门店 / 商户</text>
+        <text x="443" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">核销门店</text>
+      </g>
+      <g>
+        <rect x="688" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#5a3fa3" stroke-width="1.4"/>
+        <rect x="688" y="24" width="178" height="4" rx="2" fill="#5a3fa3"/>
+        <text x="777" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">平台</text>
+        <text x="777" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">核销 / 清分编排</text>
+      </g>
+      <g>
+        <rect x="1022" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#a56200" stroke-width="1.4"/>
+        <rect x="1022" y="24" width="178" height="4" rx="2" fill="#a56200"/>
+        <text x="1111" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">通联 / 存管银行</text>
+        <text x="1111" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">清分 / 子账户</text>
+      </g>
+        <g>
+          <rect x="20" y="134" width="1180" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="153" font-size="12.5" font-weight="700" fill="#31567f">阶段：核销确认</text>
+        </g><g>
+        <line x1="109" y1="184" x2="443" y2="184" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-3-internal)"/>
+        <text x="276" y="174" text-anchor="middle" font-size="14" fill="#17334f">出示会员码 / 确认消费</text>
+        <text x="276" y="202" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="443" y1="262" x2="777" y2="262" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-3-internal)"/>
+        <text x="610" y="252" text-anchor="middle" font-size="14" fill="#17334f">提交核销请求</text>
+        <text x="610" y="280" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <path d="M 777 332 L 826.19 332 L 826.19 354 L 777 354" fill="none" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-3-internal)"/>
+        <text x="837.12" y="330" font-size="14" fill="#17334f">校验卡账、本金 / 赠额、限额</text>
+        <text x="837.12" y="377" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="777" y1="418" x2="443" y2="418" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#seq-arrow-3-missing)"/>
+        <text x="610" y="408" text-anchor="middle" font-size="14" fill="#17334f">核销结果（平台闭环）</text>
+        <text x="610" y="436" text-anchor="middle" font-size="12.5" fill="#b3261e">核销 / 确认接口未提供</text></g>
+        <g>
+          <rect x="20" y="498" width="1180" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="517" font-size="12.5" font-weight="700" fill="#31567f">阶段：清分与解付</text>
+        </g><g>
+        <line x1="777" y1="548" x2="1111" y2="548" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-3-partial)"/>
+        <text x="944" y="538" text-anchor="middle" font-size="14" fill="#17334f">上传清分文件</text>
+        <text x="944" y="566" text-anchor="middle" font-size="12.5" fill="#a56200">通联 4004；中信 601/616</text></g><g>
+        <path d="M 1111 618 L 1061.81 618 L 1061.81 640 L 1111 640" fill="none" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-3-partial)"/>
+        <text x="1051.12" y="616" text-anchor="end" font-size="14" fill="#17334f">校验来账并清分至子账户</text>
+        <text x="1051.12" y="663" text-anchor="end" font-size="12.5" fill="#a56200">银行处理；约 40 分钟</text>
+        <text x="1051.12" y="678" text-anchor="end" font-size="12.5" fill="#a56200">以银行规则为准</text></g><g>
+        <line x1="777" y1="704" x2="1111" y2="704" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-3-partial)"/>
+        <text x="944" y="694" text-anchor="middle" font-size="14" fill="#17334f">查询文件处理状态</text>
+        <text x="944" y="722" text-anchor="middle" font-size="12.5" fill="#a56200">通联 4004</text></g><g>
+        <line x1="1111" y1="782" x2="777" y2="782" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-3-partial)"/>
+        <text x="944" y="772" text-anchor="middle" font-size="14" fill="#17334f">文件状态 / 结果文件</text>
+        <text x="944" y="800" text-anchor="middle" font-size="12.5" fill="#a56200">中信 801/830；无独立异步通知</text></g><g>
+        <line x1="777" y1="860" x2="1111" y2="860" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-3-ok)"/>
+        <text x="944" y="850" text-anchor="middle" font-size="14" fill="#17334f">下载对账文件</text>
+        <text x="944" y="878" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 4002</text></g><g>
+        <line x1="1111" y1="938" x2="777" y2="938" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-3-ok)"/>
+        <text x="944" y="928" text-anchor="middle" font-size="14" fill="#17334f">T+1 对账文件</text>
+        <text x="944" y="956" text-anchor="middle" font-size="12.5" fill="#0f7a52">4002 应答</text></g><g>
+        <path d="M 777 1008 L 826.19 1008 L 826.19 1030 L 777 1030" fill="none" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-3-internal)"/>
+        <text x="837.12" y="1006" font-size="14" fill="#17334f">更新解付 / 分账状态与差错</text>
+        <text x="837.12" y="1053" font-size="12.5" fill="#5e6f80">平台内部</text></g>
+  </svg></div>
+    <p class="seq-note">对应 3.4、3.5、3.7。通联接口（中信）：4004 银行清分文件管理、4002 对账；中信 601/616 上传，结果文件为 801/830。核销/确认接口未提供，由平台闭环；无单一实时解付 API，以清分文件为主；无独立解付异步通知，以文件状态、结果文件及 T+1 对账为准。2081 子账户支付可用于平台分成 C / 平台优惠 D，但是否用于加盟分账需确认。华通 602/603、1000 笔/批、5 分账等差异见 7.4。</p>
+  </div>
+  <div class="seq-fig">
+    <div class="seq-cap"><span class="fig-no">时序 04</span><span><b>退款与已解付追偿</b></span></div>
+    <div class="seq-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 1032" role="img" aria-label="时序 04 退款与已解付追偿">
+    
+    <defs>
+      <marker id="seq-arrow-4-ok" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#0f7a52"/></marker><marker id="seq-arrow-4-partial" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker><marker id="seq-arrow-4-missing" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#b3261e"/></marker><marker id="seq-arrow-4-internal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#5e6f80"/></marker><marker id="seq-arrow-4-conditional" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker>
+    </defs><rect x="0" y="0" width="1220" height="1032" fill="#ffffff"/><line x1="109" y1="90" x2="109" y2="1014" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="443" y1="90" x2="443" y2="1014" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="777" y1="90" x2="777" y2="1014" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="1111" y1="90" x2="1111" y2="1014" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/>
+      <g>
+        <rect x="20" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0b63c5" stroke-width="1.4"/>
+        <rect x="20" y="24" width="178" height="4" rx="2" fill="#0b63c5"/>
+        <text x="109" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">消费者 / 会员</text>
+        <text x="109" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">退款申请人</text>
+      </g>
+      <g>
+        <rect x="354" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0e7c8c" stroke-width="1.4"/>
+        <rect x="354" y="24" width="178" height="4" rx="2" fill="#0e7c8c"/>
+        <text x="443" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">商户 / 门店</text>
+        <text x="443" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">退款审核</text>
+      </g>
+      <g>
+        <rect x="688" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#5a3fa3" stroke-width="1.4"/>
+        <rect x="688" y="24" width="178" height="4" rx="2" fill="#5a3fa3"/>
+        <text x="777" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">平台</text>
+        <text x="777" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">退款 / 追偿编排</text>
+      </g>
+      <g>
+        <rect x="1022" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#a56200" stroke-width="1.4"/>
+        <rect x="1022" y="24" width="178" height="4" rx="2" fill="#a56200"/>
+        <text x="1111" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">通联 / 存管银行</text>
+        <text x="1111" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">退款 / 子账户</text>
+      </g>
+        <g>
+          <rect x="20" y="134" width="1180" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="153" font-size="12.5" font-weight="700" fill="#31567f">阶段：退款申请</text>
+        </g><g>
+        <line x1="109" y1="184" x2="443" y2="184" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-4-internal)"/>
+        <text x="276" y="174" text-anchor="middle" font-size="14" fill="#17334f">提出退款 / 退卡申请</text>
+        <text x="276" y="202" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="443" y1="262" x2="777" y2="262" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-4-internal)"/>
+        <text x="610" y="252" text-anchor="middle" font-size="14" fill="#17334f">提交退款申请</text>
+        <text x="610" y="280" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <path d="M 777 332 L 826.19 332 L 826.19 354 L 777 354" fill="none" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-4-internal)"/>
+        <text x="837.12" y="330" font-size="14" fill="#17334f">校验原订单、可退本金、已清分 / 已解付</text>
+        <text x="837.12" y="377" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="777" y1="418" x2="1111" y2="418" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-4-ok)"/>
+        <text x="944" y="408" text-anchor="middle" font-size="14" fill="#17334f">退款申请（原路）</text>
+        <text x="944" y="436" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 2294</text></g><g>
+        <line x1="1111" y1="496" x2="777" y2="496" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-4-ok)"/>
+        <text x="944" y="486" text-anchor="middle" font-size="14" fill="#17334f">退款受理 / 结果</text>
+        <text x="944" y="514" text-anchor="middle" font-size="12.5" fill="#0f7a52">同步 / 异步通知</text></g>
+        <g>
+          <rect x="20" y="576" width="1180" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="595" font-size="12.5" font-weight="700" fill="#31567f">阶段：已清分 / 已解付</text>
+        </g><g>
+        <path d="M 777 618 L 826.19 618 L 826.19 640 L 777 640" fill="none" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#seq-arrow-4-missing)"/>
+        <text x="837.12" y="616" font-size="14" fill="#17334f">判断追偿路径</text>
+        <text x="837.12" y="663" font-size="12.5" fill="#b3261e">需银行确认；不能假设 2294 可追回</text></g><g>
+        <line x1="777" y1="704" x2="1111" y2="704" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-4-partial)"/>
+        <text x="944" y="694" text-anchor="middle" font-size="14" fill="#17334f">子账户支付退款</text>
+        <text x="944" y="722" text-anchor="middle" font-size="12.5" fill="#a56200">通联 2291（适用边界待确认）</text></g><g>
+        <line x1="1111" y1="782" x2="777" y2="782" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-4-ok)"/>
+        <text x="944" y="772" text-anchor="middle" font-size="14" fill="#17334f">退款结果 / 对账</text>
+        <text x="944" y="800" text-anchor="middle" font-size="12.5" fill="#0f7a52">4002 对账</text></g><g>
+        <line x1="777" y1="860" x2="1111" y2="860" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-4-ok)"/>
+        <text x="944" y="850" text-anchor="middle" font-size="14" fill="#17334f">关闭未支付 / 未完成订单</text>
+        <text x="944" y="878" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 2295</text></g><g>
+        <path d="M 777 930 L 826.19 930 L 826.19 952 L 777 952" fill="none" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-4-internal)"/>
+        <text x="837.12" y="928" font-size="14" fill="#17334f">更新卡账、退款单、差错 / 追偿</text>
+        <text x="837.12" y="975" font-size="12.5" fill="#5e6f80">平台内部</text></g>
+  </svg></div>
+    <p class="seq-note">对应 3.8。通联接口：2294 退款申请、2291 银行子账户支付退款、2295 订单关闭、4002 对账。2294 消费退款与 2291 子账户支付退款是两条路径；已清分/已解付后的追偿路径未明确，2291 是否覆盖需先确认，不能假设原路退款一定能追回。</p>
+  </div>
+  <div class="seq-fig">
+    <div class="seq-cap"><span class="fig-no">时序 05</span><span><b>商户提现</b></span></div>
+    <div class="seq-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 876" role="img" aria-label="时序 05 商户提现">
+    
+    <defs>
+      <marker id="seq-arrow-5-ok" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#0f7a52"/></marker><marker id="seq-arrow-5-partial" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker><marker id="seq-arrow-5-missing" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#b3261e"/></marker><marker id="seq-arrow-5-internal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#5e6f80"/></marker><marker id="seq-arrow-5-conditional" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker>
+    </defs><rect x="0" y="0" width="1140" height="876" fill="#ffffff"/><line x1="109" y1="90" x2="109" y2="858" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="570" y1="90" x2="570" y2="858" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="1031" y1="90" x2="1031" y2="858" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/>
+      <g>
+        <rect x="20" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0b63c5" stroke-width="1.4"/>
+        <rect x="20" y="24" width="178" height="4" rx="2" fill="#0b63c5"/>
+        <text x="109" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">商户 / 门店</text>
+        <text x="109" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">提现发起</text>
+      </g>
+      <g>
+        <rect x="481" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0e7c8c" stroke-width="1.4"/>
+        <rect x="481" y="24" width="178" height="4" rx="2" fill="#0e7c8c"/>
+        <text x="570" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">平台</text>
+        <text x="570" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">余额校验 / 指令</text>
+      </g>
+      <g>
+        <rect x="942" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#a56200" stroke-width="1.4"/>
+        <rect x="942" y="24" width="178" height="4" rx="2" fill="#a56200"/>
+        <text x="1031" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">通联 / 存管银行</text>
+        <text x="1031" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">子账户提现 / 出款</text>
+      </g>
+        <g>
+          <rect x="20" y="134" width="1100" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="153" font-size="12.5" font-weight="700" fill="#31567f">阶段：提现申请</text>
+        </g><g>
+        <line x1="109" y1="184" x2="570" y2="184" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-5-internal)"/>
+        <text x="339.5" y="174" text-anchor="middle" font-size="14" fill="#17334f">发起提现申请</text>
+        <text x="339.5" y="202" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <path d="M 570 254 L 618.81 254 L 618.81 276 L 570 276" fill="none" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-5-internal)"/>
+        <text x="629.66" y="252" font-size="14" fill="#17334f">校验可提余额、冻结 / 在途、限额、绑卡</text>
+        <text x="629.66" y="299" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="570" y1="340" x2="1031" y2="340" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-5-ok)"/>
+        <text x="800.5" y="330" text-anchor="middle" font-size="14" fill="#17334f">银行子账户提现申请</text>
+        <text x="800.5" y="358" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 2292</text></g><g>
+        <line x1="1031" y1="418" x2="570" y2="418" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-5-ok)"/>
+        <text x="800.5" y="408" text-anchor="middle" font-size="14" fill="#17334f">受理 / 异步通知</text>
+        <text x="800.5" y="436" text-anchor="middle" font-size="12.5" fill="#0f7a52">2292 异步通知</text></g><g>
+        <path d="M 1031 488 L 981.19 488 L 981.19 510 L 1031 510" fill="none" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-5-ok)"/>
+        <text x="971.12" y="486" text-anchor="end" font-size="14" fill="#17334f">出款至绑定账户</text>
+        <text x="971.12" y="533" text-anchor="end" font-size="12.5" fill="#0f7a52">银行处理；中信为主</text></g>
+        <g>
+          <rect x="20" y="576" width="1100" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="595" font-size="12.5" font-weight="700" fill="#31567f">阶段：结果与对账</text>
+        </g><g>
+        <line x1="570" y1="626" x2="1031" y2="626" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-5-ok)"/>
+        <text x="800.5" y="616" text-anchor="middle" font-size="14" fill="#17334f">下载对账文件</text>
+        <text x="800.5" y="644" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 4002</text></g><g>
+        <line x1="1031" y1="704" x2="570" y2="704" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-5-ok)"/>
+        <text x="800.5" y="694" text-anchor="middle" font-size="14" fill="#17334f">提现对账文件</text>
+        <text x="800.5" y="722" text-anchor="middle" font-size="12.5" fill="#0f7a52">4002 应答</text></g><g>
+        <path d="M 570 774 L 618.81 774 L 618.81 796 L 570 796" fill="none" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#seq-arrow-5-missing)"/>
+        <text x="629.66" y="772" font-size="14" fill="#17334f">更新提现单；失败重试 / 退票</text>
+        <text x="629.66" y="819" font-size="12.5" fill="#b3261e">独立结果查询接口未列，需确认</text></g>
+  </svg></div>
+    <p class="seq-note">对应 3.6。通联接口（中信）：2292 银行子账户提现申请、4002 对账。2292 仅提现至鉴权绑定账户；中信不支持平台抽佣；手续费可由平台或用户承担。项目 25 目录未列独立提现结果查询接口，失败退票、重试以 2292 通知与 4002 对账为准，需通联/中信书面确认；华通、民生差异见 7.4。</p>
+  </div>
+  <div class="seq-fig">
+    <div class="seq-cap"><span class="fig-no">时序 06</span><span><b>对账、差错与凭证</b></span></div>
+    <div class="seq-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 1032" role="img" aria-label="时序 06 对账、差错与凭证">
+    
+    <defs>
+      <marker id="seq-arrow-6-ok" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#0f7a52"/></marker><marker id="seq-arrow-6-partial" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker><marker id="seq-arrow-6-missing" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#b3261e"/></marker><marker id="seq-arrow-6-internal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#5e6f80"/></marker><marker id="seq-arrow-6-conditional" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,4 L0,8 Z" fill="#a56200"/></marker>
+    </defs><rect x="0" y="0" width="1140" height="1032" fill="#ffffff"/><line x1="109" y1="90" x2="109" y2="1014" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="570" y1="90" x2="570" y2="1014" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/><line x1="1031" y1="90" x2="1031" y2="1014" stroke="#c8d6e5" stroke-width="1.2" stroke-dasharray="4 5"/>
+      <g>
+        <rect x="20" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0b63c5" stroke-width="1.4"/>
+        <rect x="20" y="24" width="178" height="4" rx="2" fill="#0b63c5"/>
+        <text x="109" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">平台</text>
+        <text x="109" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">对账 / 差错</text>
+      </g>
+      <g>
+        <rect x="481" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#a56200" stroke-width="1.4"/>
+        <rect x="481" y="24" width="178" height="4" rx="2" fill="#a56200"/>
+        <text x="570" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">通联 / 存管银行</text>
+        <text x="570" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">文件 / 回单</text>
+      </g>
+      <g>
+        <rect x="942" y="24" width="178" height="58" rx="10" fill="#f8fbff" stroke="#0e7c8c" stroke-width="1.4"/>
+        <rect x="942" y="24" width="178" height="4" rx="2" fill="#0e7c8c"/>
+        <text x="1031" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#17334f">财务 / 运营</text>
+        <text x="1031" y="69" text-anchor="middle" font-size="11.5" fill="#5e6f80">复核 / 调账</text>
+      </g>
+        <g>
+          <rect x="20" y="134" width="1100" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="153" font-size="12.5" font-weight="700" fill="#31567f">阶段：日终对账</text>
+        </g><g>
+        <line x1="570" y1="184" x2="109" y2="184" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-6-ok)"/>
+        <text x="339.5" y="174" text-anchor="middle" font-size="14" fill="#17334f">应用集合对账文件</text>
+        <text x="339.5" y="202" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 4002；T+1 建议 9:30 后</text></g><g>
+        <line x1="570" y1="262" x2="109" y2="262" stroke="#a56200" stroke-width="1.8" marker-end="url(#seq-arrow-6-partial)"/>
+        <text x="339.5" y="252" text-anchor="middle" font-size="14" fill="#17334f">清分结果文件</text>
+        <text x="339.5" y="280" text-anchor="middle" font-size="12.5" fill="#a56200">通联 4004；801/830 或 802/803</text></g><g>
+        <path d="M 109 332 L 157.81 332 L 157.81 354 L 109 354" fill="none" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-6-internal)"/>
+        <text x="168.66" y="330" font-size="14" fill="#17334f">解析、验签、按业务勾兑</text>
+        <text x="168.66" y="377" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="109" y1="418" x2="1031" y2="418" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-6-internal)"/>
+        <text x="570" y="408" text-anchor="middle" font-size="14" fill="#17334f">生成差异工单</text>
+        <text x="570" y="436" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g><g>
+        <line x1="1031" y1="496" x2="109" y2="496" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-6-internal)"/>
+        <text x="570" y="486" text-anchor="middle" font-size="14" fill="#17334f">复核 / 调账 / 关闭工单</text>
+        <text x="570" y="514" text-anchor="middle" font-size="12.5" fill="#5e6f80">平台内部</text></g>
+        <g>
+          <rect x="20" y="576" width="1100" height="28" rx="6" fill="#eef5ff" stroke="#d6e4f4"/>
+          <text x="32" y="595" font-size="12.5" font-weight="700" fill="#31567f">阶段：异常与凭证</text>
+        </g><g>
+        <line x1="109" y1="626" x2="570" y2="626" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#seq-arrow-6-missing)"/>
+        <text x="339.5" y="616" text-anchor="middle" font-size="14" fill="#17334f">不明来账查询</text>
+        <text x="339.5" y="644" text-anchor="middle" font-size="12.5" fill="#b3261e">通联 4040–4042（仅中信）</text></g><g>
+        <line x1="570" y1="704" x2="109" y2="704" stroke="#b3261e" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#seq-arrow-6-missing)"/>
+        <text x="339.5" y="694" text-anchor="middle" font-size="14" fill="#17334f">不明来账 / 处理结果</text>
+        <text x="339.5" y="722" text-anchor="middle" font-size="12.5" fill="#b3261e">4040–4042 应答</text></g><g>
+        <line x1="109" y1="782" x2="570" y2="782" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-6-ok)"/>
+        <text x="339.5" y="772" text-anchor="middle" font-size="14" fill="#17334f">下载电子回单</text>
+        <text x="339.5" y="800" text-anchor="middle" font-size="12.5" fill="#0f7a52">通联 4003</text></g><g>
+        <line x1="570" y1="860" x2="109" y2="860" stroke="#0f7a52" stroke-width="1.8" marker-end="url(#seq-arrow-6-ok)"/>
+        <text x="339.5" y="850" text-anchor="middle" font-size="14" fill="#17334f">电子回单文件</text>
+        <text x="339.5" y="878" text-anchor="middle" font-size="12.5" fill="#0f7a52">4003 应答</text></g><g>
+        <path d="M 109 930 L 157.81 930 L 157.81 952 L 109 952" fill="none" stroke="#5e6f80" stroke-width="1.8" marker-end="url(#seq-arrow-6-internal)"/>
+        <text x="168.66" y="928" font-size="14" fill="#17334f">归档原始文件与凭证</text>
+        <text x="168.66" y="975" font-size="12.5" fill="#5e6f80">平台内部</text></g>
+  </svg></div>
+    <p class="seq-note">对应 3.9。通联接口（中信）：4002 应用集合对账文件、4004 结果文件、4003 电子回单、4040–4042 不明来账（仅中信）；中信另需 827 用户余额明细文件（每日 8:00 后下载，服务器保留约 10 天）。4002 只覆盖应用集合对账，不能替代 4004 结果文件；4003 回单用于凭证归档；原始文件需验签、归档、可追溯。</p>
+  </div>
+
+  <h3 id="s7-4">7.4 适配约束与银行差异（中信为主，华通 / 民生补充）</h3>
+  <p>首期建设以中信银行托管为主；下表先列中信约束，再列华通、民生差异。华通 / 民生不纳入同一批次，需单独确认清分、对账、回单与提现能力。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:15%">银行 / 场景</th><th style="width:45%">关键约束与差异</th><th>对平台适配的影响</th></tr></thead>
+      <tbody>
+        <tr><td>中信银行托管（首期主线）</td><td>清分文件 601/616，结果文件 801/830；文件日期按 T+1 来账上送 T 日；清分有效时间 60 天，部分或完全未清分资金到期转入平台自有资金登记簿或不明来账；清分处理约 40 分钟；资料显示长短款在 1 元以内可自动处理，具体以银行规则为准；827 用户余额明细文件每日 8:00 后可下载，服务器保留约 10 天；不明来账 4040–4042；2088 平台收付款、2098 登记簿预付仅中信；2081 支持平台分成 C / 平台优惠 D；2292 支持提现但不支持平台抽佣；1020 开户需补齐中信字段与子商户协议号 / 签约标识；4003 回单按中信支持类型映射。</td><td>BankGateway 新增“中信适配插件”；4004 文件作业按“上传 → 轮询 → 801/830 下载 → 对账 / 差错”编排；601/616 与 801/830 的日期口径、60 天到期提醒、827 日终余额、4040–4042 不明来账、2088/2098 条件能力分别配置；2292 提现单独立状态机；开户时校验协议号 / 签约标识。</td></tr>
+        <tr><td>华通银行（补充参考）</td><td>清分文件 602/603，结果文件 802/803；必须先收到 2080 划款入账通知，再上传 602/603；同批最多 1000 笔；同一支付流水最多 5 个分账流水；1063 为存量记账簿补送挂网协议；2292 支持提现，不支持平台抽佣。</td><td>不纳入中信首期；如接入，适配层增加“2080 先到”前置条件、1000 笔批量拆分、5 分账校验和存量迁移 1063；单独确认文件异常重传与人工处理。</td></tr>
+        <tr><td>民生银行（补充参考）</td><td>2292 提现接口支持民生银行；清分、对账、回单能力未在 4004 说明中覆盖，需以民生与通联单独文档为准。</td><td>不纳入首期；如接入，先单独确认清分 / 对账 / 回单 / 提现能力，再决定是否复用同一适配层。</td></tr>
+        <tr><td>文件与回执通用</td><td>4004 文件同名不可重复上传；失败 / 异常状态能否重传取决于状态码；结果文件需在 AA / 成功后下载；4002 对账建议 9:30 后下载；4003 回单类型按银行和交易类型区分。</td><td>建立文件作业表（批次、类型、状态、重传次数、银行反馈）与原始文件归档；状态机区分“已上传 / 处理中 / 成功 / 失败 / 已对账”，不得用“已发送”替代“已处理成功”。</td></tr>
+        <tr><td>边界与合规</td><td>平台只传指令与信息，不触碰资金；提现、解付、分账使用独立指令类型和额度口径；平台服务费 / 通道费不得从消费者预付款监管专户直接扣划；平台抽佣 2292 不支持。</td><td>财务 / 结算 / 提现 / 解付分账套；平台服务费通过商户自有结算户或服务费户收取；所有“未提供”能力在架构图中标记，不以平台自建接口伪装银行能力。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><b>补充资料（华通）：</b><a href="https://www.kdocs.cn/l/cdCTO7HdQK6H" target="_blank" rel="noopener noreferrer">《银行托管版项目对接指引（华通银行托管）20241217》</a>。该文档是华通银行托管指引，不是中信方案；仅作华通补充参考。</div>
+  <div class="callout rule"><b>建议的落地顺序（中信首期）：</b>先做 4004 中信 601/616、801/830 清分文件，2080/1065/4002 来账核对，2292 提现结果闭环，以及 4002/4004/801/830/4003/827 多源对账；再补 1020/1022/1027/1028/1045/1036 开户绑卡生命周期和账户查询拆分；最后按是否使用通联收单决定 2085/3010/2294/2295/3001/3002 的接入范围。华通、民生不纳入本轮；每段以“真实小额 + 对账可平 + 异常可回退”为退出条件。</div>
+</section>
+
+<section id="s8">
+  <h2 id="s8h"><span class="num">8</span>开发规划（AI 辅助）</h2>
+  <p class="lead">本章在 6.1 分期落地框架下，给出“3 名全栈开发 + 1 名专职测试 + AI 编码助手”条件下的模块级工期和 11 周试点版交付计划。AI 覆盖需求整理、设计草案、脚手架、全栈编码、单测与自动化测试、联调 mock、测试数据和文档产出，不替代银行接口确认、合规判断、资金账务复核、生产变更审批和业务方 UAT。</p>
+  <div class="cards">
+    <div class="card"><h4>团队配置</h4><p>3 名全栈开发（不分前后端，每人端到端交付）+ 1 名专职测试；产品、架构、合规、财务按共享角色配置。</p></div>
+    <div class="card"><h4>P0 净人日</h4><p>11 个 P0 业务模块约 93 人日；按 3 名全栈并行约 6–7 周纯开发，叠加设计、联调、测试与缓冲后 11 周。</p></div>
+    <div class="card"><h4>试点版交付</h4><p>T0 后 11 周达到试点候选；T0 为银行 / 通道选型、主协议、试点范围和预算书面确认后的时点。</p></div>
+    <div class="card"><h4>全量评估</h4><p>含 P1、可选的加盟分账、风控、财税、影子账户等约 126 人日；放在试点后 W12–W16 分步交付。</p></div>
+  </div>
+  <div class="callout"><b>与 6.1 的关系：</b>本章给出的是软件交付节奏，不替代 6.1 的银行准入、监管备案、真实小额验证和试点观察。AI 能压缩编码、单测和文档，但不能压缩银行联调排期、合规审查和业务确认。首期按中信银行托管主线排期，华通、民生及 P2 能力不纳入本计划关键路径。AI 提效以可验证的净人日为口径，若连续 2 周低于 8.6 的底线，按调整规则顺延，不用压缩测试或对账验收换工期。</div>
+
+  <h3 id="s8-1">8.1 估算口径与 AI 提效假设</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:17%">口径</th><th style="width:45%">假设</th><th>对估算的影响</th></tr></thead>
+      <tbody>
+        <tr><td>团队</td><td>3 名全栈开发（不分前后端，可同时做页面、接口、数据和自测）+ 1 名专职测试；1 名开发兼技术负责人；产品、架构、合规、财务按共享角色投入。专职测试从 W1 介入需求、验收用例和自动化框架，不后置到 UAT。</td><td>3 名开发按模块端到端并行；专职测试独立负责测试策略、自动化、回归与 UAT 组织；共享角色不足时瓶颈在业务确认和合规，不在编码。</td></tr>
+        <tr><td>AI 提效</td><td>AI 覆盖需求摘要、方案与接口草案、脚手架、全栈页面 / 接口 / 数据代码、单测与自动化用例、mock、测试数据、文档和代码审查；编码 / 单测 / 脚手架 / 文档净提效约 50%–65%，折算模块净人日约为无 AI 基准的 45%–55%，总日历提效约 30%–35%。</td><td>人日按 AI 辅助后的净投入计；若不用 AI，按约 2.0–2.2 倍人日估算。AI 不能减少银行联调、业务确认和 UAT 时间。</td></tr>
+        <tr><td>不含等待</td><td>不含银行 / 支付机构排期、商务签约、监管备案、采购、数据准备、业务方 UAT 等待，也不含上线后的长期陪跑。</td><td>这些依赖直接决定总日历工期，须按 6.2 清单逐项确认；银行确认延期时，里程碑顺延。</td></tr>
+        <tr><td>安全边界</td><td>不把银行证书、密钥、生产数据、个人信息、未脱敏日志输入外部 AI；AI 生成代码必须人工审查并通过 CI。</td><td>安全与合规审查不能由 AI 替代；资金、账务、权限相关代码双人复核。</td></tr>
+        <tr><td>风险缓冲</td><td>模块人日已含约 15%–20% 的返工缓冲；总排期另留 1–2 周外部依赖缓冲。专职测试负责系统级回归，开发自测不替代测试验收。</td><td>范围变化、接口变更、银行沙箱延迟时优先消耗缓冲，不压缩测试、对账验收和合规确认。</td></tr>
+        <tr><td>提效核验</td><td>每个模块记录 AI 生成、采纳、返工工时；按周核对模块净人日与关键路径。提效不达标时先减 P1 / 可选或调整排期，不减少 UAT、对账样例和合规确认。</td><td>以净提效 40% 为底线；连续 2 周低于底线触发 8.6 调整。AI 输出不能替代人工验收。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="s8-2">8.2 开发阶段与系统搭建计划</h3>
+  <p>阶段之间允许重叠；系统搭建和需求设计先行，但不等所有需求冻结才开始脚手架。银行接口以 7.1、7.2 和 6.2 的确认清单为输入，接口缺口在设计中预留替代方案。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:12%">阶段</th><th style="width:9%">周期</th><th style="width:31%">主要工作</th><th style="width:20%">AI 使用</th><th>交付 / 退出条件</th></tr></thead>
+      <tbody>
+        <tr><td><b>0 启动与系统搭建</b></td><td>W1–W2</td><td>仓库与分支规范、dev / test / staging / prod 环境、CI/CD、IaC、配置与密钥、日志监控告警、API 网关、任务调度、文件传输、银行沙箱 / Mock、代码扫描、备份恢复、架构骨架。</td><td>AI 生成脚手架、Docker / IaC 草案、CI 配置和基础页面；人审后执行。</td><td>开发 / 测试环境可一键部署；CI 流水线通过；架构基线、安全基线和回滚方案评审通过。</td></tr>
+        <tr><td><b>1 需求分析与设计</b></td><td>W1–W2</td><td>范围与边界、角色与权限、领域模型、状态机、数据实体、接口映射、异常 / 幂等 / 对账、非功能要求、验收标准与测试方案。</td><td>访谈纪要与用户故事、流程草图、接口字段对照、测试场景和验收用例初稿。</td><td>需求、设计、接口清单评审通过；7.1 / 7.2 的缺口有替代方案或明确责任人；验收标准可测试。</td></tr>
+        <tr><td><b>2 基础平台与主数据</b></td><td>W2–W4</td><td>租户 / 组织 / 用户 / RBAC、审计、字典与参数、工作流与消息、文件与任务、商户 / 门店、产品合同、会员卡账基础。</td><td>全栈 CRUD 与页面脚手架、单测、审计事件清单、权限用例。</td><td>商户入驻、门店绑定、产品上架、会员开卡可演示；权限与审计通过；无资金动作。</td></tr>
+        <tr><td><b>3 资金主链路开发</b></td><td>W3–W7</td><td>充值 / 售卡、消费核销、退款、解付 / 加盟分账、商户提现、合规报送、运营工单；指令、回执、重试与查询接口。</td><td>全栈领域代码、状态机单测、异常分支用例、对账解析器样例、接口 mock。</td><td>六条主链路在银行沙箱跑通；重复请求、超时、部分成功和异常可恢复；平台账户不过资金。</td></tr>
+        <tr><td><b>4 银行联调与对账</b></td><td>W5–W9</td><td>4004 清分文件作业、4002 对账、4003 回单、2080 / 1065 来账、2292 提现、4040–4042 不明来账；T+1 对账与差错处理。</td><td>文件格式解析、样例数据生成、差异分类辅助、对账用例。</td><td>T+1 对账可平；差异有工单、补偿和人工复核；原始文件可验签、归档、追溯。</td></tr>
+        <tr><td><b>5 端到端测试与 UAT</b></td><td>W7–W10</td><td>契约 / 幂等 / 状态机测试、性能与容量、安全 / 权限 / 脱敏、故障演练、UAT 场景、缺陷修复、上线与回滚手册；专职测试从 W1 起准备用例与自动化。</td><td>测试数据、回归用例、缺陷复现摘要、代码审查；AI 用例仅作补充，关键场景由测试人员设计。</td><td>P0 缺陷收敛；关键链路性能和恢复指标达标；UAT 签字；上线与回滚手册可用。</td></tr>
+        <tr><td><b>6 试点上线与陪跑</b></td><td>W10–W11</td><td>小范围真实小额、并行对账、监控值守、问题修复、切量与回退演练。</td><td>日志摘要、问题聚类、值班脚本、运营问答库。</td><td>六条主链路真实小额通过；T+1 对账可平；异常可回退；运营接收。</td></tr>
+        <tr><td><b>7 复制推广</b></td><td>W12–W16</td><td>P1 / 可选：加盟分账、风控、完整 SLA、财税报表、影子账户；多门店复制。</td><td>报表与规则配置、测试生成、知识库、重复问题分析。</td><td>P1 按优先级验收；新城市配置化上线；运营指标稳定。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="s8-3">8.3 模块开发周期</h3>
+  <p>下表的“AI 辅助净人日”包含模块设计细化、全栈编码（页面 + 接口 + 数据）、单测、开发自测、接口文档和联调准备，不含系统级测试、银行 / 合规等待和业务方 UAT。“单模块周期 / 建议窗口”按 1 名全栈开发端到端交付估算，不能简单相加为总工期；总工期由 8.4 的并行排期控制。</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:21%">模块</th><th style="width:9%">优先级</th><th style="width:11%">AI 辅助净人日</th><th style="width:15%">单模块周期 / 建议窗口</th><th>依赖、AI 用法与边界</th></tr></thead>
+      <tbody>
+        <tr><td><span class="core-star">★</span> 商户与门店中心</td><td><span class="tag r">P0</span></td><td>9</td><td>2.0 周<br><span class="small">W2–W4</span></td><td>依赖基础平台；KYB、主体关系、门店 / 加盟授权、提现账户与银行开户资料对齐 1020 / 1022 / 1027 / 1028 / 1045 / 1036。</td></tr>
+        <tr><td><span class="core-star">★</span> 产品与合同中心</td><td><span class="tag r">P0</span></td><td>7</td><td>1.5 周<br><span class="small">W2–W3</span></td><td>依赖商户与门店；产品版本、规则快照、合同模板 / 签章、信息披露；合同文本需法务确认。</td></tr>
+        <tr><td><span class="core-star">★</span> 会员与卡账中心</td><td><span class="tag r">P0</span></td><td>11</td><td>2.0 周<br><span class="small">W3–W4</span></td><td>依赖商户与产品；会员映射、卡账户、批次、本金 / 赠额、冻结注销；银行入账前不得转为可用余额。</td></tr>
+        <tr><td><span class="core-star">★</span> 充值 / 售卡</td><td><span class="tag r">P0</span></td><td>8</td><td>1.5 周<br><span class="small">W4–W5</span></td><td>依赖会员卡账与收单；支付回调、待入账、开卡凭证、在途异常；对接 2080 / 1065 / 4002 的入账映射。</td></tr>
+        <tr><td><span class="core-star">★</span> 消费核销</td><td><span class="tag r">P0</span></td><td>8</td><td>1.5 周<br><span class="small">W5–W6</span></td><td>依赖会员卡账与产品；门店发起、消费者确认、试算、组合支付、撤销 / 争议；核销确认是解付前提。</td></tr>
+        <tr><td><span class="core-star">★</span> 退款中心</td><td><span class="tag r">P0</span></td><td>8</td><td>1.5 周<br><span class="small">W5–W7</span></td><td>依赖充值、消费与结算；退卡 / 部分退 / 原路退款 / 已解付追偿；失败挂账和证据留存。</td></tr>
+        <tr><td><span class="core-star">★</span> 结算分账</td><td><span class="tag r">P0</span><br><span class="small">加盟 P1</span></td><td>10</td><td>2.0 周<br><span class="small">W5–W7</span></td><td>依赖消费核销与银行清分 4004；解付明细、指令、结算单、扣回 / 争议。加盟分账 P1：+4 人日 / +1 周，W12–W13。</td></tr>
+        <tr><td><span class="core-star">★</span> 商户提现</td><td><span class="tag r">P0</span></td><td>5</td><td>1.0 周<br><span class="small">W6–W7</span></td><td>依赖会员卡账与银行子账户；可提余额、收款账户、限额、2292、退票与对账；与解付分开状态机和额度。</td></tr>
+        <tr><td><span class="core-star">★</span> 对账中心</td><td><span class="tag r">P0</span></td><td>13</td><td>2.5 周<br><span class="small">W6–W9</span></td><td>依赖 4002 / 4004 / 4003 和样例文件；七组勾兑、差异分类、补偿、差错工单；需按真实文件迭代。</td></tr>
+        <tr><td>影子账户（可选）</td><td><span class="tag a">可选</span></td><td>8</td><td>1.5 周<br><span class="small">W8–W9</span></td><td>依赖会员卡账、结算与对账；镜像账、分录、余额快照和差异；不阻塞 P0，不形成资金池。</td></tr>
+        <tr><td>合规中心</td><td><span class="tag r">P0</span></td><td>7</td><td>1.5 周<br><span class="small">W5–W6</span></td><td>依赖商户、产品与交易数据；备案、报送、披露、投诉与档案；报送口径需监管 / 法务确认。</td></tr>
+        <tr><td>风控中心</td><td><span class="tag">P1</span></td><td>7</td><td>1.5 周<br><span class="small">W12–W13</span></td><td>依赖交易与对账数据；规则、名单、异常评分、人工复核；复杂模型可后置。</td></tr>
+        <tr><td>运营与工单</td><td><span class="tag r">P0</span><br><span class="small">SLA P1</span></td><td>7</td><td>1.5 周<br><span class="small">W6–W8</span></td><td>依赖对账差异与交易异常；工单、审批、审计、知识库；完整 SLA P1：+3 人日 / +1 周，W13。</td></tr>
+        <tr><td>财务税务与报表</td><td><span class="tag">P1</span></td><td>11</td><td>2.0 周<br><span class="small">W13–W15</span></td><td>依赖结算、提现与对账；凭证、预收 / 收入、发票、经营报表；科目与税率由财务确认。</td></tr>
+        <tr><td colspan="2"><b>P0 小计</b></td><td><b>93</b></td><td colspan="2">11 个 P0 模块；按 3 名全栈开发并行约 6–7 周纯开发（不含设计、联调、系统测试、UAT 与外部等待）。</td></tr>
+        <tr><td colspan="2"><b>P1 / 可选小计</b></td><td><b>33</b></td><td colspan="2">加盟分账 +4、影子账户 8（可选）、风控 7、运营完整 SLA +3、财税 11；试点后 W12–W16 分步交付。</td></tr>
+        <tr><td colspan="2"><b>全部合计</b></td><td><b>126</b></td><td colspan="2">AI 辅助净人日；不含银行 / 合规等待与业务方 UAT 时间。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="s8-4">8.4 关键里程碑与并行排期</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:10%">时点</th><th style="width:23%">里程碑</th><th style="width:34%">并行工作</th><th>验收标准</th></tr></thead>
+      <tbody>
+        <tr><td>W2</td><td>M0 系统搭建完成</td><td>环境、CI/CD、权限、监控、Mock 银行、架构骨架。</td><td>开发 / 测试环境可一键部署；CI 通过；密钥与访问审计可用。</td></tr>
+        <tr><td>W2</td><td>M1 需求与接口冻结</td><td>范围、流程、状态机、实体、接口映射、验收标准。</td><td>产品 / 架构 / 合规 / 银行确认；未确认项有责任人和日期。</td></tr>
+        <tr><td>W4</td><td>M2 基础数据可演示</td><td>商户、门店、产品、会员卡账、权限与审计。</td><td>入驻 → 门店 → 产品上架 → 会员开卡可演示；无资金动作。</td></tr>
+        <tr><td>W7</td><td>M3 资金主链路沙箱跑通</td><td>充值、消费、退款、解付、提现、合规与工单。</td><td>六条主链路在沙箱通过；幂等、超时、部分成功和异常可恢复。</td></tr>
+        <tr><td>W9</td><td>M4 T+1 对账可平</td><td>4004 文件、4002 对账、4003 回单、差异工单。</td><td>样例与真实小额 T+1 可平；差异有分类、责任人和关闭时限。</td></tr>
+        <tr><td>W10</td><td>M5 UAT / 安全 / 性能通过</td><td>P0 缺陷修复、回归、权限与脱敏、故障演练、上线手册。</td><td>P0 缺陷清零；关键性能与恢复指标达标；业务 / 技术 / 合规签字。</td></tr>
+        <tr><td>W11</td><td>M6 试点候选 / 灰度上线</td><td>真实小额、并行对账、监控值守、回退演练。</td><td>六条主链路真实小额通过；T+1 对账可平；可回退。</td></tr>
+        <tr><td>W16</td><td>M7 复制推广版</td><td>加盟分账、风控、完整 SLA、财税、影子账户。</td><td>P1 按优先级验收；新城市配置化复制；运营指标稳定。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout"><b>并行原则：</b>3 名全栈开发按模块端到端并行（每人负责自己模块的页面、接口、数据、自测和接口文档），1 名开发兼技术负责人；专职测试负责测试策略、自动化、回归与 UAT 组织。产品或架构在每个里程碑前完成场景与接口确认；银行联调、对账样例和 UAT 由专人提前一周准备，不能等开发完成后再找银行要材料。</div>
+
+  <h3 id="s8-5">8.5 团队分工、AI 协作与质量门禁</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:16%">维度</th><th style="width:47%">安排</th><th>验收 / 边界</th></tr></thead>
+      <tbody>
+        <tr><td>3 名全栈开发</td><td>开发 A（兼技术负责人）：架构、基础平台、商户 / 产品、会员卡账、银行适配；开发 B：充值 / 售卡、消费核销、退款、结算分账、商户提现；开发 C：对账中心、合规、运营工单、影子账户与报表。每人对所负责模块的前后端、数据、自测与接口文档端到端负责。</td><td>关键模块双人复核；每两个里程碑至少一次交叉走查；不形成单点知识。</td></tr>
+        <tr><td>1 名专职测试</td><td>从 W1 介入需求可测性评审、验收用例、自动化测试框架与回归、性能 / 安全 / 故障演练、UAT 组织与缺陷跟踪。产品、架构、合规、财务按共享角色投入。若没有专职测试，试点版约 13–14 周（3 名开发各留 20% 做测试，AI 辅助自动化）。</td><td>测试对质量门禁有否决权；UAT 场景由业务与测试共同签字；合规、财务确认不得缺位。</td></tr>
+        <tr><td>AI 工作方式</td><td>需求 → 设计 → 代码 → 测试 → 文档全链路使用 AI 摘要 / 起草 / 生成；提示上下文只放脱敏资料；代码拆小 PR，AI 只做助手。</td><td>AI 输出必须人工审查；金额、状态机、幂等、权限、账务逻辑双人 review。</td></tr>
+        <tr><td>环境与 CI/CD</td><td>dev / test / staging / prod 分离；IaC 与配置版本化；密钥不进仓库；银行沙箱 / Mock；流水线包含编译、单测、静态扫描、制品、部署与回滚。</td><td>任一环境可重建；生产变更需审批并提供回滚脚本。</td></tr>
+        <tr><td>质量门禁</td><td>核心模块单测覆盖不低于 80%；接口契约测试、状态机 / 幂等 / 对账样例测试、权限与审计测试、性能基线、故障演练；缺陷分 P0 / P1 / P2。</td><td>P0 缺陷清零、P1 有明确修复计划；核心交易与账务测试不得只靠 AI 生成用例。</td></tr>
+        <tr><td>数据与安全</td><td>测试数据脱敏；银行证书、密钥、生产数据不上传外部 AI；日志脱敏；最小权限与双人审批；保留审计与证据。</td><td>安全 / 隐私评审通过；生产数据不得用于模型训练。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="s8-6">8.6 进度风险与调整规则</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:20%">风险</th><th style="width:36%">影响</th><th>缓冲 / 调整</th></tr></thead>
+      <tbody>
+        <tr><td>银行接口 / 字段变更</td><td>开户、清分、提现或对账字段变化，导致返工和联调延期。</td><td>W3 前冻结接口清单；差异由 BankGateway 适配层隔离；预留 1–2 周缓冲；银行确认不充分时顺延里程碑，不用伪接口替代。</td></tr>
+        <tr><td>对账样例 / 文件延迟</td><td>对账中心无法按真实文件开发，T+1 验收延后。</td><td>W8 前拿到真实样例；先建样例库和解析器，再接入文件；对账人员提前进入，保留手工核对兜底。</td></tr>
+        <tr><td>合规 / 备案 / 合同延迟</td><td>试点上线窗口后移，或已开发能力不能对外使用。</td><td>合规评审前置到 W3，与开发并行；合同、备案和银行准入单列责任人；不得用开发进度替代合规结论。</td></tr>
+        <tr><td>专职测试容量不足</td><td>缺陷积压，UAT 和回归不充分。</td><td>用例与自动化前置到 W1；优先自动化回归，必要时减少 P1 / 可选范围；若测试缺位，试点版顺延到约 13–14 周。</td></tr>
+        <tr><td>AI 代码质量 / 回归</td><td>生成代码看似可用但边界、幂等、权限或账务处理有缺陷。</td><td>小 PR、人审、CI、契约测试和样例测试；关键路径双人复核；AI 生成代码不得未经测试直接进入生产。</td></tr>
+        <tr><td>范围蔓延</td><td>P1 / 可选能力挤占 P0 和试点窗口。</td><td>P1 / 可选后移，P2 不纳入首期；变更走影响评估和重新排期；先保六条主链路和对账。</td></tr>
+        <tr><td>人员不足 / 单点</td><td>3 名开发中有人缺位，关键模块停摆。</td><td>保留技术负责人和主链路负责人；若只剩 2 名开发，试点版约 15–16 周；关键模块文档化并交叉走查。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout rule"><b>调整规则：</b>优先保“六条主链路 + T+1 对账 + 可回退”；范围变化先消耗 1–2 周缓冲，仍不足则后移 P1 / 可选，不压缩 UAT、对账验收和合规确认。若 3 名全栈开发 + 1 名专职测试不变且银行联调按计划启动，试点候选窗口为 T0 后 11 周；AI 提效连续 2 周低于 40% 底线时，后移 P1 / 可选，试点版最多顺延 2 周。若银行联调或备案延迟，按实际阻塞点顺延，并在项目周报中更新里程碑。</div>
+</section>
+
+<section id="s9">
+  <h2 id="s9h"><span class="num">9</span>附录：术语表</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th style="width:22%">术语</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>监管专户 / 存管专户</td><td>银行按存管协议为商户 / 发卡企业开立的专用账户，用于存放消费者预付资金，按约定用途和指令使用。</td></tr>
+        <tr><td>预收资金 / 预收余额</td><td>通过售卡或充值收取、但尚未向消费者兑付商品或服务的资金 / 余额。</td></tr>
+        <tr><td>存管比例</td><td>按监管规则或银行协议，以上期预收余额或约定基数计算的最低留存比例。</td></tr>
+        <tr><td>最低留存 / 留存要求</td><td>监管专户中按存管比例须保留的资金；计算基数与比例以当地规则和协议为准。</td></tr>
+        <tr><td>可用解付额</td><td>监管专户可用余额扣除最低留存、冻结 / 止付、在途解付、待退款 / 争议预留后的可解付金额，最终以银行口径为准。</td></tr>
+        <tr><td>解付</td><td>银行按平台指令，将监管专户中的资金划拨至商户、门店、加盟商或其他约定收款方。</td></tr>
+        <tr><td>商户提现</td><td>商户主动发起，将本人银行子账户中属于商户自有资金的可提余额划转至绑定银行卡或对公户的行为；不包含核销后由监管专户发起的解付。</td></tr>
+        <tr><td>可提现余额</td><td>商户银行子账户可用余额扣除冻结 / 止付、在途提现、手续费及其他保留后的可提金额，最终以银行口径为准。</td></tr>
+        <tr><td>商户银行子账户</td><td>银行在监管专户下或银行侧为商户 / 门店 / 加盟商开立的子账户，承接解付 / 分账回款等商户自有资金；是否支持提现及提现规则以银行能力和协议为准。</td></tr>
+        <tr><td>分账</td><td>按加盟、品牌或合作协议，在多个收款方之间分配消费结算资金；可由银行执行或按协议另行结算。</td></tr>
+        <tr><td>核销确认</td><td>消费者确认其储值权益被消费并生成核销记录的过程，是后续解付和收入确认的重要依据。</td></tr>
+        <tr><td>卡账</td><td>平台维护的会员卡余额与流水记录，包括本金、赠额、批次和状态，用于权益管理而非资金账户。</td></tr>
+        <tr><td>本金 / 赠额</td><td>本金是消费者实际支付形成的余额；赠额是促销赠送的权益余额。两者通常分账管理，退款和核销规则不同。</td></tr>
+        <tr><td>异议期</td><td>核销后约定的可提出争议或撤销的期间；期满且无争议后方可解付，具体以协议和当地规则为准。</td></tr>
+        <tr><td>二清</td><td>无支付业务许可的主体实际从事商户资金清算 / 结算的行为；平台应通过持牌通道或银行处理资金，避免形成二清。</td></tr>
+        <tr><td>收单</td><td>收单机构受理消费者支付、完成交易处理并按协议将资金结算至商户指定账户的过程。</td></tr>
+        <tr><td>备付金</td><td>支付机构按规定存放在备付金账户、用于保障支付业务资金安全的客户备付金；与商户监管专户不同。</td></tr>
+        <tr><td>在途</td><td>资金或指令已发起但尚未取得最终确认的中间状态，如支付成功未入账、解付已发送未回执。</td></tr>
+        <tr><td>挂账</td><td>因信息不一致、回执缺失或退款失败等原因暂时不能确认归属的资金 / 账项，需后续核对处理。</td></tr>
+        <tr><td>冲正</td><td>对错误或需撤销的资金 / 账务记录进行反向更正，通常需审批和留痕，不等于删除原始记录。</td></tr>
+        <tr><td>对账</td><td>将平台业务数据与支付通道、银行流水 / 回执、账务数据按规则比对并处理差异的过程。</td></tr>
+        <tr><td>履约单</td><td>记录消费者已获得商品或服务的业务单据，与核销单关联，作为收入确认和分账归属依据之一。</td></tr>
+        <tr><td>备案</td><td>发卡企业按单用途预付卡管理规定向商务主管部门提交信息并取得备案的行为，具体门槛和材料按当地要求。</td></tr>
+        <tr><td>ISV / 白标</td><td>ISV 是独立软件服务商，通过接口接入平台服务；白标是以平台能力为底座、以合作方品牌对外提供服务的模式。</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+</main>
+</div>
+  <div class="footer-note">本文为业务架构设计参考；具体存管比例、解付规则、备案与报送口径、税务及会计处理，须以合作银行、支付通道、监管部门和专业顾问的书面意见为准。第 7 章通联接口分析以通联核心产品文档中心“KA 客户版（银行托管模式）”项目 25 的中信接口为主，接口字段、处理时效、支持银行与限制条件以通联最新接口文档及银行书面确认为准；华通、民生差异仅作补充参考。第 8 章工期为 3 名全栈开发 + 1 名专职测试 + AI 辅助下的估算，受银行联调、备案与业务方 UAT 影响，以实际项目排期为准。</div>
+</div>
+<div class="seq-modal" id="seqModal" role="dialog" aria-modal="true" aria-labelledby="seqModalTitle" aria-hidden="true">
+  <div class="seq-modal-inner" role="document">
+    <div class="seq-modal-bar">
+      <b id="seqModalTitle">时序图</b>
+      <button type="button" class="seq-modal-close" id="seqModalClose">关闭</button>
+    </div>
+    <div class="seq-modal-scroll" id="seqModalBody"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var modal=document.getElementById('seqModal');
+  var body=document.getElementById('seqModalBody');
+  var title=document.getElementById('seqModalTitle');
+  var closeBtn=document.getElementById('seqModalClose');
+  var svg=null, host=null, next=null, lastTrigger=null;
+  function closeModal(){
+    if(!modal.classList.contains('open')) return;
+    if(svg && host){
+      if(next && next.parentNode===host) host.insertBefore(svg,next);
+      else host.appendChild(svg);
+    }
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden','true');
+    document.body.classList.remove('seq-open');
+    svg=null; host=null; next=null;
+    if(lastTrigger){ lastTrigger.focus(); lastTrigger=null; }
+  }
+  function openModal(fig, trigger){
+    var node=fig.querySelector('.seq-scroll svg');
+    if(!node) return;
+    closeModal();
+    svg=node; host=node.parentNode; next=node.nextSibling; lastTrigger=trigger;
+    var figNo=fig.querySelector('.fig-no');
+    var cap=fig.querySelector('.seq-cap b');
+    title.textContent=(figNo ? figNo.textContent + ' · ' : '') + (cap ? cap.textContent : '时序图');
+    body.appendChild(svg);
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden','false');
+    document.body.classList.add('seq-open');
+    closeBtn.focus();
+  }
+  document.querySelectorAll('.seq-scroll').forEach(function(scroll){
+    scroll.tabIndex=0;
+    scroll.setAttribute('role','button');
+    scroll.setAttribute('aria-label','点击放大查看时序图');
+    scroll.addEventListener('click',function(){ openModal(scroll.closest('.seq-fig'),scroll); });
+    scroll.addEventListener('keydown',function(e){
+      if(e.key==='Enter' || e.key===' '){ e.preventDefault(); openModal(scroll.closest('.seq-fig'),scroll); }
+    });
+  });
+  closeBtn.addEventListener('click',closeModal);
+  modal.addEventListener('click',function(e){ if(e.target===modal) closeModal(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeModal(); });
+})();
+</script>
+</body>
+</html>
